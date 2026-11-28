@@ -12,6 +12,7 @@ struct VibePanelView: View {
     @ObservedObject var aiSessions: AISessionStore
     @State private var refreshTick = 0
     @State private var customAnswers: [String: String] = [:]
+    @State private var questionSelections: [String: Set<String>] = [:]
 
     private var sessions: [AISession] { aiSessions.sessions }
 
@@ -236,11 +237,26 @@ struct VibePanelView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(q.options.enumerated()), id: \.offset) { idx, opt in
-                Button { aiSessions.answer(q.id, selected: [opt.label]) } label: {
+                let selected = questionSelections[q.id]?.contains(opt.label) ?? false
+                Button {
+                    if q.multiSelect {
+                        // 多选：切换选中，不立即提交。
+                        var set = questionSelections[q.id] ?? []
+                        if set.contains(opt.label) { set.remove(opt.label) } else { set.insert(opt.label) }
+                        questionSelections[q.id] = set
+                    } else {
+                        aiSessions.answer(q.id, selected: [opt.label])
+                    }
+                } label: {
                     HStack(spacing: 8) {
-                        Text("\(idx + 1)").font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.9)).frame(width: 18, height: 18)
-                            .background(Color.white.opacity(0.16)).clipShape(RoundedRectangle(cornerRadius: 4))
+                        if q.multiSelect {
+                            Image(systemName: selected ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 12)).foregroundStyle(selected ? .orange : .secondary)
+                        } else {
+                            Text("\(idx + 1)").font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.9)).frame(width: 18, height: 18)
+                                .background(Color.white.opacity(0.16)).clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
                         Text(opt.label).font(.caption2)
                         Spacer()
                         if let d = opt.detail, !d.isEmpty {
@@ -249,21 +265,39 @@ struct VibePanelView: View {
                     }
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 6))
+                    .background(selected ? Color.orange.opacity(0.16) : Color.white.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
             }
             HStack(spacing: 5) {
-                TextField("输入或粘贴回答…", text: Binding(
+                TextField(q.multiSelect ? "补充回答（可选）…" : "输入或粘贴回答…", text: Binding(
                     get: { customAnswers[q.id] ?? "" },
                     set: { customAnswers[q.id] = $0 }
                 ))
                 .textFieldStyle(.roundedBorder).font(.caption2)
-                Button { aiSessions.answer(q.id, selected: [], custom: customAnswers[q.id]) } label: {
+                Button {
+                    let picked = Array(questionSelections[q.id] ?? [])
+                    let custom = customAnswers[q.id]
+                    // 多选：selected 可带多个，custom 作为补充；单选：custom 覆盖（selected 留空）。
+                    if q.multiSelect {
+                        aiSessions.answer(q.id, selected: picked, custom: custom)
+                    } else {
+                        aiSessions.answer(q.id, selected: [], custom: custom)
+                    }
+                } label: {
                     Image(systemName: "paperplane.fill").font(.system(size: 11))
                 }
                 .buttonStyle(.borderedProminent).controlSize(.small)
-                .disabled((customAnswers[q.id] ?? "").isEmpty)
+                .disabled(q.multiSelect
+                    ? (questionSelections[q.id]?.isEmpty ?? true) && (customAnswers[q.id] ?? "").isEmpty
+                    : (customAnswers[q.id] ?? "").isEmpty)
+            }
+            if q.multiSelect {
+                let count = questionSelections[q.id]?.count ?? 0
+                if count > 0 {
+                    Text("已选 \(count) 项").font(.caption2).foregroundStyle(.orange)
+                }
             }
         }
         .padding(10)

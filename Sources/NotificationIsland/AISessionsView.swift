@@ -4,6 +4,7 @@ import AppKit
 struct AISessionsView: View {
     @ObservedObject var sessions: AISessionStore
     @State private var customAnswers: [String: String] = [:]
+    @State private var questionSelections: [String: Set<String>] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -250,18 +251,31 @@ struct AISessionsView: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // 整行选项按钮
+            // 整行选项按钮（多选时切换选中，不立即提交）
             ForEach(Array(q.options.enumerated()), id: \.offset) { idx, opt in
+                let selected = questionSelections[q.id]?.contains(opt.label) ?? false
                 Button {
-                    sessions.answer(q.id, selected: [opt.label])
+                    if q.multiSelect {
+                        var set = questionSelections[q.id] ?? []
+                        if set.contains(opt.label) { set.remove(opt.label) } else { set.insert(opt.label) }
+                        questionSelections[q.id] = set
+                    } else {
+                        sessions.answer(q.id, selected: [opt.label])
+                    }
                 } label: {
                     HStack(spacing: 8) {
-                        Text("\(idx + 1)")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .frame(width: 18, height: 18)
-                            .background(Color.white.opacity(0.16))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        if q.multiSelect {
+                            Image(systemName: selected ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 12))
+                                .foregroundStyle(selected ? .orange : .secondary)
+                        } else {
+                            Text("\(idx + 1)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .frame(width: 18, height: 18)
+                                .background(Color.white.opacity(0.16))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
                         Text(opt.label)
                             .font(.caption2)
                         Spacer()
@@ -274,28 +288,39 @@ struct AISessionsView: View {
                     }
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.07))
+                    .background(selected ? Color.orange.opacity(0.16) : Color.white.opacity(0.07))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
             }
-            // 自定义输入
+            // 自定义输入（多选时作为补充，单选时覆盖）
             HStack(spacing: 5) {
-                TextField("输入或粘贴回答…", text: Binding(
+                TextField(q.multiSelect ? "补充回答（可选）…" : "输入或粘贴回答…", text: Binding(
                     get: { customAnswers[q.id] ?? "" },
                     set: { customAnswers[q.id] = $0 }
                 ))
                 .textFieldStyle(.roundedBorder)
                 .font(.caption2)
                 Button {
-                    sessions.answer(q.id, selected: [], custom: customAnswers[q.id])
+                    let picked = Array(questionSelections[q.id] ?? [])
+                    let custom = customAnswers[q.id]
+                    if q.multiSelect {
+                        sessions.answer(q.id, selected: picked, custom: custom)
+                    } else {
+                        sessions.answer(q.id, selected: [], custom: custom)
+                    }
                 } label: {
                     Image(systemName: "paperplane.fill")
                         .font(.system(size: 11))
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .disabled((customAnswers[q.id] ?? "").isEmpty)
+                .disabled(q.multiSelect
+                    ? (questionSelections[q.id]?.isEmpty ?? true) && (customAnswers[q.id] ?? "").isEmpty
+                    : (customAnswers[q.id] ?? "").isEmpty)
+            }
+            if q.multiSelect, let count = questionSelections[q.id]?.count, count > 0 {
+                Text("已选 \(count) 项").font(.caption2).foregroundStyle(.orange)
             }
         }
         .padding(10)
