@@ -10,11 +10,14 @@ struct VibePanelView: View {
     @ObservedObject var store: NotificationStore
     @ObservedObject var panelState: NotificationPanelState
     @ObservedObject var aiSessions: AISessionStore
+    @ObservedObject var usageStore: UsageStore
     @State private var refreshTick = 0
     @State private var customAnswers: [String: String] = [:]
     @State private var questionSelections: [String: Set<String>] = [:]
 
-    private var sessions: [AISession] { aiSessions.sessions }
+    private var sessions: [AISession] {
+        panelState.showArchived ? aiSessions.archivedSessions : aiSessions.sessions
+    }
 
     /// 通知按 App 分组，支持搜索（与经典面板一致）。
     private var groups: [NotificationGroup] {
@@ -52,6 +55,24 @@ struct VibePanelView: View {
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Color.white.opacity(0.08)).clipShape(Capsule())
                     }
+                    // 归档切换：显示已归档 / 返回活跃
+                    Button {
+                        withAnimation { panelState.showArchived.toggle() }
+                    } label: {
+                        Image(systemName: panelState.showArchived ? "arrow.uturn.backward" : "archivebox")
+                            .font(.caption).foregroundStyle(panelState.showArchived ? .orange : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(panelState.showArchived ? "返回活跃会话" : "显示已归档会话")
+                    // 用量切换
+                    Button {
+                        withAnimation { panelState.showUsage.toggle() }
+                    } label: {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.caption).foregroundStyle(panelState.showUsage ? .green : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("用量统计")
                     // 喇叭 + 设置齿轮（对应 Vibe 顶部装饰，点击打开设置）
                     Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(.secondary)
                     Button {
@@ -64,15 +85,19 @@ struct VibePanelView: View {
 
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(sessions) { s in
-                            sessionCard(s)
-                        }
-                        if sessions.isEmpty {
-                            VStack(spacing: 6) {
-                                Image(systemName: "bolt.horizontal.circle").font(.title2).foregroundStyle(.tertiary)
-                                Text("暂无会话").font(.caption).foregroundStyle(.tertiary)
+                        if panelState.showUsage {
+                            usageView
+                        } else {
+                            ForEach(sessions) { s in
+                                sessionCard(s)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 100)
+                            if sessions.isEmpty {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "bolt.horizontal.circle").font(.title2).foregroundStyle(.tertiary)
+                                    Text("暂无会话").font(.caption).foregroundStyle(.tertiary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 100)
+                            }
                         }
 
                         Divider().background(Color.white.opacity(0.08))
@@ -133,18 +158,25 @@ struct VibePanelView: View {
                 if let bid = terminalBundleID(s), let icon = AppInfo.icon(for: bid) {
                     Image(nsImage: icon).resizable().scaledToFit().frame(width: 15, height: 15).cornerRadius(3)
                 }
-                if st == .running {
+                // 状态：进行中=动效，需要注意=橙点，其余=绿灯
+                if st.isActive {
                     activityIndicator(color: .green, size: 10)
+                } else if s.needsAttention {
+                    Circle().fill(Color.orange).frame(width: 8, height: 8)
                 } else {
                     Circle().fill(Color.green).frame(width: 8, height: 8)
                 }
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
-                Button { aiSessions.archive(s.id) } label: {
-                    Image(systemName: "archivebox").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Button {
+                    if panelState.showArchived { aiSessions.unarchive(s.id) }
+                    else { aiSessions.archive(s.id) }
+                } label: {
+                    Image(systemName: panelState.showArchived ? "arrow.uturn.backward" : "archivebox")
+                        .font(.system(size: 11)).foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
-                .help("归档此会话")
+                .help(panelState.showArchived ? "恢复此会话" : "归档此会话")
             }
             // 折叠时只显示一行预览；展开时显示完整详情
             if isExpanded {
@@ -156,6 +188,50 @@ struct VibePanelView: View {
                 }
                 if let stats = Self.formatStats(s.stats) {
                     Text(stats).font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
+                }
+                // 需要注意提示
+                if s.needsAttention {
+                    HStack(spacing: 5) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.orange)
+                        Text("需要注意").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                    }
+                }
+                // 子 Agent 列表
+                if let saInfo = Self.parseNamedStatus(s.subagentInfo), !saInfo.isEmpty {
+                    let running = saInfo.filter { $0.1 == "running" }.count
+                    let done = saInfo.filter { $0.1 == "done" }.count
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "network").font(.caption2).foregroundStyle(.purple)
+                            Text("子 Agent · \(running) 运行中 / \(done) 完成")
+                                .font(.caption2.weight(.medium)).foregroundStyle(.purple)
+                        }
+                        ForEach(saInfo, id: \.0) { name, status in
+                            HStack(spacing: 5) {
+                                Circle().fill(status == "running" ? Color.green : Color.gray).frame(width: 5, height: 5)
+                                Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Spacer()
+                                Text(status == "running" ? "运行中" : "完成").font(.caption2).foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                }
+                // 后台任务
+                if let bgInfo = Self.parseNamedStatus(s.backgroundTasks), !bgInfo.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "terminal").font(.caption2).foregroundStyle(.blue)
+                            Text("后台任务 · \(bgInfo.count)")
+                                .font(.caption2.weight(.medium)).foregroundStyle(.blue)
+                        }
+                        ForEach(bgInfo, id: \.0) { name, status in
+                            HStack(spacing: 5) {
+                                Circle().fill(status == "stopped" ? Color.gray : Color.blue).frame(width: 5, height: 5)
+                                Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Spacer()
+                            }
+                        }
+                    }
                 }
                 HStack(spacing: 8) {
                     if !tools.isEmpty {
@@ -170,8 +246,21 @@ struct VibePanelView: View {
                     Spacer()
                     jumpButton(s)
                 }
-            } else if !preview.isEmpty {
-                Text(preview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            } else {
+                // 折叠时：状态标签 + 活动 + 一行预览
+                HStack(spacing: 6) {
+                    Text(st.label).font(.caption2.weight(.medium))
+                        .foregroundStyle(st.isActive ? .green : (s.needsAttention ? .orange : .secondary))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background((st.isActive ? Color.green : (s.needsAttention ? Color.orange : Color.white)).opacity(0.10))
+                        .clipShape(Capsule())
+                    if let activity = s.activity, !activity.isEmpty {
+                        Text(activity).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    if !preview.isEmpty {
+                        Text(preview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
             }
             // 审批卡片 + 提问卡片：折叠时也显示，避免漏掉等待中的交互
             ForEach(approvals) { approval in
@@ -192,6 +281,68 @@ struct VibePanelView: View {
         }
     }
 
+    /// 用量视图：聚合 Claude jsonl + DSH stats。
+    private var usageView: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.bar.fill").foregroundStyle(.green)
+                Text("用量统计").font(.headline)
+                Spacer()
+                if let at = usageStore.refreshedAt {
+                    Text(Self.agoText(at)).font(.caption2).foregroundStyle(.tertiary)
+                }
+            }
+            // 总览
+            HStack(spacing: 8) {
+                usageTile(title: "总 Token", value: Self.compact(usageStore.totalTokens), color: .green)
+                usageTile(title: "Claude 会话", value: "\(usageStore.claudeSessions)", color: .blue)
+                usageTile(title: "DSH Token", value: Self.compact(usageStore.dshTokens), color: .purple)
+            }
+            // 按模型分组
+            if usageStore.models.isEmpty {
+                Text("暂无用量数据").font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("按模型").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(usageStore.models) { m in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(m.id).font(.caption2).lineLimit(1)
+                                Spacer()
+                                Text(Self.compact(m.totalTokens)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            // 进度条（相对最大模型）
+                            GeometryReader { geo in
+                                let max = usageStore.models.first?.totalTokens ?? 1
+                                let w = max > 0 ? CGFloat(m.totalTokens) / CGFloat(max) * geo.size.width : 0
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(Color.green.opacity(0.6))
+                                    .frame(width: w, height: 3)
+                            }
+                            .frame(height: 3)
+                            Text("输入 \(Self.compact(m.input)) · 输出 \(Self.compact(m.output)) · 缓存 \(Self.compact(m.cacheRead)) · \(m.messages) 条")
+                                .font(.caption2).foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.04))
+        .cornerRadius(10)
+    }
+
+    private func usageTile(title: String, value: String, color: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.08)).cornerRadius(8)
+    }
+
     private func approvalCard(_ approval: PendingApproval) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
@@ -210,6 +361,17 @@ struct VibePanelView: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.small)
             }
+            // 审批策略：手动 / 自动 / 跳过（对齐 Vibe ExitPlan）
+            Picker("", selection: Binding(
+                get: { aiSessions.approvalMode },
+                set: { aiSessions.approvalMode = $0 }
+            )) {
+                Text("手动审批").tag(AISessionStore.ApprovalMode.manual)
+                Text("自动模式").tag(AISessionStore.ApprovalMode.auto)
+                Text("跳过权限").tag(AISessionStore.ApprovalMode.bypass)
+            }
+            .pickerStyle(.segmented).controlSize(.mini)
+            .labelsHidden()
         }
         .padding(9)
         .background(Color.orange.opacity(0.10))
@@ -447,6 +609,12 @@ struct VibePanelView: View {
         return s.terminalApp.map { $0.lowercased() == "otty" ? "Otty" : $0 } ?? "终端"
     }
     private func effectiveStatus(_ s: AISession) -> AISession.Status { aiSessions.effectiveStatus(s) }
+    private static func compact(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
+        return "\(n)"
+    }
+
     private static func agoText(_ date: Date) -> String {
         let d = Date().timeIntervalSince(date)
         if d < 60 { return "刚刚" }
@@ -465,6 +633,16 @@ struct VibePanelView: View {
         }
         return "\(f("turns")) 轮 · \(f("steps")) 步 · \(f("llmMs"))ms"
     }
+    private static func parseNamedStatus(_ raw: String?) -> [(String, String)]? {
+        guard let raw, let d = raw.data(using: .utf8),
+              let arr = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return nil }
+        return arr.compactMap { item in
+            guard let name = item["name"] as? String else { return nil }
+            let status = (item["status"] as? String) ?? "running"
+            return (name, status)
+        }
+    }
+
     private static func parseTools(_ raw: String?) -> [String] {
         guard let raw, let d = raw.data(using: .utf8),
               let arr = try? JSONSerialization.jsonObject(with: d) as? [String] else { return [] }

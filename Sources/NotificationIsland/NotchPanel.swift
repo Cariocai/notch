@@ -10,6 +10,7 @@ final class NotchPanelController {
     private let store: NotificationStore
     private let panelState: NotificationPanelState
     private let aiSessions: AISessionStore
+    private let usageStore: UsageStore
     private var isShown = false
 
     private let panelWidth: CGFloat = 680
@@ -38,10 +39,11 @@ final class NotchPanelController {
         return min(max(raw, minPanelHeight), screen.frame.height - 80)
     }
 
-    init(store: NotificationStore, panelState: NotificationPanelState, aiSessions: AISessionStore) {
+    init(store: NotificationStore, panelState: NotificationPanelState, aiSessions: AISessionStore, usageStore: UsageStore) {
         self.store = store
         self.panelState = panelState
         self.aiSessions = aiSessions
+        self.usageStore = usageStore
         // 会话展开/收起、会话数变化时，动态调整面板高度。
         panelState.$expandedSessionID
             .receive(on: DispatchQueue.main)
@@ -83,6 +85,8 @@ final class NotchPanelController {
         panelState.expanded.removeAll()
         panelState.expandedSessionID = nil
         panelState.showNotificationsExpanded = false
+        // 刷新用量统计（聚合 Claude jsonl + DSH stats）。
+        usageStore.refresh(dshStats: aiSessions.sessions.compactMap { $0.stats })
 
         let screenFrame = screen.frame
         let x = screenFrame.midX - panelWidth / 2
@@ -110,7 +114,7 @@ final class NotchPanelController {
             p.level = .floating
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             p.isReleasedWhenClosed = false
-            let root = VibePanelView(store: store, panelState: panelState, aiSessions: aiSessions)
+            let root = VibePanelView(store: store, panelState: panelState, aiSessions: aiSessions, usageStore: usageStore)
             p.contentView = NSHostingView(rootView: root)
             panel = p
         }

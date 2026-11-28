@@ -65,6 +65,8 @@ export function apply(ctx) {
   // 正在处理的提问 callId：DSH 可能对同一问题发多次 request，重复的委托给宿主 UI，
   // 避免多个 hook 进程同时等待、其中一个挂到超时。
   const activeQuestionCalls = new Set()
+  // 子 Agent 名称（按会话累积），用于 Notch 显示 "Running N agents"。
+  const subagentNames = new Map()
 
   // 把所有活跃会话快照发给 Notch：首次 + 每 3 秒重发。
   // Notch 随时可能重启，定期重发保证它能重新拿到全部会话（对齐 Vibe Island）。
@@ -153,9 +155,33 @@ export function apply(ctx) {
           hook_event_name: 'PostToolUse', tool_name: name,
           tools: names, toolCount: list.length, subagents, ...extra
         })
+        // 子 Agent：把名字记下来，连同状态发给 Notch（对齐 Vibe "Running N agents"）。
+        if (/subagent|teammate|spawn|task/i.test(name)) {
+          const sa = subagentNames.get(session.id) ?? new Map()
+          const label = String(data.label ?? data.description ?? name).slice(0, 40)
+          sa.set(label, 'running')
+          subagentNames.set(session.id, sa)
+          const info = Array.from(sa, ([n, st]) => ({ name: n, status: st }))
+          send(session.id, { hook_event_name: 'dshSessionInfo', subagentInfo: info, ...extra })
+        }
         break
       }
+      case 'compaction/start':
+        // 上下文压缩开始：通知 Notch 显示"压缩上下文"。
+        send(session.id, { hook_event_name: 'dshSessionInfo', compacting: true, ...extra })
+        break
+      case 'compaction/end':
+        // 压缩结束。
+        send(session.id, { hook_event_name: 'dshSessionInfo', compacting: false, ...extra })
+        break
       case 'turn/end':
+        // 子 Agent 全部完成后收尾：标记 done 再发给 Notch。
+        if (subagentNames.has(session.id)) {
+          const sa = subagentNames.get(session.id)
+          for (const k of sa.keys()) sa.set(k, 'done')
+          const info = Array.from(sa, ([n, st]) => ({ name: n, status: st }))
+          send(session.id, { hook_event_name: 'dshSessionInfo', subagentInfo: info, ...extra })
+        }
         send(session.id, { hook_event_name: 'Stop', ...extra })
         toolCalls.delete(session.id)
         break

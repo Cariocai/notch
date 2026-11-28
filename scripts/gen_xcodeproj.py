@@ -15,7 +15,7 @@ app_sources = ["App.swift","AppAdapter.swift","AppLauncher.swift","AIAdapter.swi
                "AISettingsStore.swift","AISessionStore.swift","AISessionsView.swift","PreferencesStore.swift","HookServer.swift","TerminalJump.swift","NotificationDBWatcher.swift","ApprovalNotifier.swift","GlobalHotKey.swift","Diagnostics.swift","ChangelogView.swift","UpdateChecker.swift","Config.swift","DingTalkAdapter.swift","Log.swift",
                "MenuBarBadgeReader.swift","Models.swift","NotchBarView.swift","NotchPanel.swift","VibePanelView.swift",
                "NotificationStore.swift","NotificationReader.swift","NotificationOpener.swift","AppInfo.swift","SettingsView.swift","WeChatAdapter.swift",
-               "WidgetSnapshot.swift","DshPluginInstaller.swift"]
+               "WidgetSnapshot.swift","DshPluginInstaller.swift","UsageStore.swift"]
 widget_sources = ["NotificationIslandWidget.swift"]
 
 ids = {}

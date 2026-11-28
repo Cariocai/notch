@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var changelogWindow: NSWindow?
     private var panelPopover: NSPopover?
-    private lazy var notchPanel = NotchPanelController(store: store, panelState: panelState, aiSessions: aiSessions)
+    private lazy var notchPanel = NotchPanelController(store: store, panelState: panelState, aiSessions: aiSessions, usageStore: usageStore)
     private let panelState = NotificationPanelState()
     private let store = NotificationStore(adapters: [
         WeChatAdapter(),
@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DingTalkAdapter()
     ])
     private let aiSessions = AISessionStore()
+    private let usageStore = UsageStore()
     private let hookServer = HookServer.shared
     private let dbWatcher = NotificationDBWatcher()
     private var cancellables = Set<AnyCancellable>()

@@ -352,7 +352,7 @@ struct AISessionsView: View {
         let color = statusColor(s)
         HStack(spacing: 4) {
             // 运行中显示旋转指示器，基于 TimelineView 驱动，视图重建不打断动画。
-            if s == .running {
+            if s.isActive {
                 TimelineView(.animation) { timeline in
                     let angle = (timeline.date.timeIntervalSinceReferenceDate).truncatingRemainder(dividingBy: 1.0) * 360
                     Image(systemName: "circle.dashed")
@@ -426,10 +426,11 @@ struct AISessionsView: View {
 
     private func statusColor(_ s: AISession.Status) -> Color {
         switch s {
-        case .waitingApproval: return .orange
-        case .running: return .green
+        case .waitingApproval, .question: return .orange
+        case .interrupted: return .red
         case .done: return .blue
-        case .idle: return .gray
+        case .idle, .ready: return .gray
+        default: return .green  // thinking / runningTool / compacting / running 等活跃态
         }
     }
 
@@ -483,14 +484,7 @@ struct AISessionsView: View {
     /// 运行中没有新事件超过 45 秒，视为已完成（避免空闲会话一直转）。
     private func effectiveStatus(_ session: AISession) -> AISession.Status { sessions.effectiveStatus(session) }
 
-    private func statusText(_ s: AISession.Status) -> String {
-        switch s {
-        case .waitingApproval: return "待处理"
-        case .running: return "运行中"
-        case .done: return "已完成"
-        case .idle: return "空闲"
-        }
-    }
+    private func statusText(_ s: AISession.Status) -> String { s.label }
 }
 
 /// 简单的流式布局：子视图按行排列，放不下自动换行。

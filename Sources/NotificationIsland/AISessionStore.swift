@@ -2,7 +2,35 @@ import Foundation
 import Combine
 
 struct AISession: Identifiable, Equatable, Codable {
-    enum Status: String, Codable { case running, waitingApproval, done, idle }
+    /// Vibe Island 风格的细粒度状态。
+    enum Status: String, Codable {
+        case thinking, runningTool, waitingForInput, waitingApproval, question
+        case compacting, interrupted, ready, done, idle, running
+
+        /// 是否处于"进行中"（转圈动效、无灯）。
+        var isActive: Bool {
+            switch self {
+            case .thinking, .runningTool, .compacting, .running: return true
+            default: return false
+            }
+        }
+        /// 中文标签（对齐 Vibe Island）。
+        var label: String {
+            switch self {
+            case .thinking: return "思考中"
+            case .runningTool: return "执行工具"
+            case .waitingForInput: return "等待输入"
+            case .waitingApproval: return "等待审批"
+            case .question: return "等待回答"
+            case .compacting: return "压缩上下文"
+            case .interrupted: return "已中断"
+            case .ready: return "就绪"
+            case .done: return "已结束"
+            case .idle: return "空闲"
+            case .running: return "运行中"
+            }
+        }
+    }
 
     let id: String
     var tool: String
@@ -22,6 +50,10 @@ struct AISession: Identifiable, Equatable, Codable {
     var toolsJSON: String? // 最近工具调用名（JSON 数组）
     var toolCount: Int = 0
     var subagents: Int = 0
+    var activity: String?  // 当前活动中文描述（如"读取中"）
+    var subagentInfo: String?  // 子 Agent 详情（JSON 数组：[{name,status}]）
+    var backgroundTasks: String? // 后台任务（JSON 数组：[{name,status}]）
+    var needsAttention: Bool = false // 需要注意（等待审批/问答超时或异常）
 
     static func == (a: AISession, b: AISession) -> Bool {
         a.id == b.id && a.tool == b.tool && a.project == b.project
@@ -30,7 +62,9 @@ struct AISession: Identifiable, Equatable, Codable {
             && a.title == b.title && a.model == b.model
             && a.reasoningEffort == b.reasoningEffort && a.lastReply == b.lastReply
             && a.toolsJSON == b.toolsJSON && a.toolCount == b.toolCount && a.subagents == b.subagents
-            && a.lastUserMessage == b.lastUserMessage
+            && a.lastUserMessage == b.lastUserMessage && a.activity == b.activity
+            && a.subagentInfo == b.subagentInfo && a.backgroundTasks == b.backgroundTasks
+            && a.needsAttention == b.needsAttention
     }
 }
 
@@ -76,9 +110,25 @@ final class AISessionStore: ObservableObject {
     @Published var sessions: [AISession] = [] {
         didSet { persistSessions() }
     }
+    enum ApprovalMode: String, Codable {
+        case manual   // 每个操作手动审批
+        case auto     // 自动模式：Claude 自己判断
+        case bypass   // 跳过所有权限检查
+    }
+
+    @Published var approvalMode: ApprovalMode = {
+        let raw = UserDefaults.standard.string(forKey: "notch.approval.mode") ?? "manual"
+        return ApprovalMode(rawValue: raw) ?? .manual
+    }() {
+        didSet { UserDefaults.standard.set(approvalMode.rawValue, forKey: "notch.approval.mode") }
+    }
+
     @Published var pendingApprovals: [PendingApproval] = []
     @Published var pendingQuestions: [PendingQuestion] = []
     @Published var archivedIDs: Set<String> = []
+    @Published var archivedSessions: [AISession] = [] {
+        didSet { persistArchived() }
+    }
 
     private var decisions: [String: CheckedContinuation<String, Never>] = [:]
     private let archivedKey = "notch.archived.ai.sessions"
@@ -88,15 +138,29 @@ final class AISessionStore: ObservableObject {
         return dir + "/ai-sessions.json"
     }()
 
+    private let archivedFile: String = {
+        NSHomeDirectory() + "/Library/Application Support/Notch/archived-sessions.json"
+    }()
+
     init() {
         if let saved = UserDefaults.standard.stringArray(forKey: archivedKey) {
             archivedIDs = Set(saved)
+        }
+        // 加载归档会话（用于"显示已归档"）。
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: archivedFile)),
+           let saved = try? JSONDecoder().decode([AISession].self, from: data) {
+            archivedSessions = saved
         }
         // 恢复已持久化的会话（排除归档的），重启后仍能看到所有会话。
         if let data = try? Data(contentsOf: URL(fileURLWithPath: sessionsFile)),
            let saved = try? JSONDecoder().decode([AISession].self, from: data) {
             sessions = saved.filter { !archivedIDs.contains($0.id) }
         }
+    }
+
+    private func persistArchived() {
+        guard let data = try? JSONEncoder().encode(archivedSessions) else { return }
+        try? data.write(to: URL(fileURLWithPath: archivedFile), options: .atomic)
     }
 
     private func persistSessions() {
@@ -107,14 +171,17 @@ final class AISessionStore: ObservableObject {
     /// 会话总数（Vibe 逻辑：所有存在的会话都算，与是否正在执行无关）。
     var activeCount: Int { sessions.count }
 
-    /// 有效状态：running 超 10 分钟无活动视为 done（Stop 事件丢失时的兜底；stats 心跳会刷新活跃会话）。
+    /// 有效状态：活跃状态超 10 分钟无活动视为 done（Stop 事件丢失时的兜底；stats 心跳会刷新活跃会话）。
     func effectiveStatus(_ s: AISession) -> AISession.Status {
-        if s.status == .running, Date().timeIntervalSince(s.updatedAt) > 600 { return .done }
+        if s.status.isActive, Date().timeIntervalSince(s.updatedAt) > 600 { return .done }
         return s.status
     }
 
     /// 归档会话：从列表移除并记住 id，防止后续 hook 事件重建；用户再次发言会自动恢复。
     func archive(_ id: String) {
+        if let session = sessions.first(where: { $0.id == id }) {
+            archivedSessions.append(session)
+        }
         archivedIDs.insert(id)
         UserDefaults.standard.set(Array(archivedIDs), forKey: archivedKey)
         remove(id)
@@ -124,6 +191,7 @@ final class AISessionStore: ObservableObject {
     func unarchive(_ id: String) {
         guard archivedIDs.contains(id) else { return }
         archivedIDs.remove(id)
+        archivedSessions.removeAll { $0.id == id }
         UserDefaults.standard.set(Array(archivedIDs), forKey: archivedKey)
     }
 
@@ -147,7 +215,7 @@ final class AISessionStore: ObservableObject {
         case "UserPromptSubmit":
             let prompt = event.prompt ?? ""
             let preview = prompt.count > 40 ? String(prompt.prefix(40)) + "…" : prompt
-            upsert(event, status: .running, action: preview.isEmpty ? "处理中" : preview)
+            upsert(event, status: .thinking, action: preview.isEmpty ? "思考中" : preview)
         case "UserMessage":
             // 用户真实输入：单独存，不被后续 tool/call 的动作覆盖。
             // 二次过滤系统注入（时间采样行 / system-reminder），防止误显示。
@@ -160,15 +228,15 @@ final class AISessionStore: ObservableObject {
                 var s = sessions[index]
                 s.lastUserMessage = raw
                 applyDetail(&s, event: event)
-                s.status = .running
+                s.status = .thinking
                 s.updatedAt = Date()
                 sessions[index] = s
             } else {
-                upsert(event, status: .running, action: "处理中")
+                upsert(event, status: .thinking, action: "思考中")
             }
         case "PreToolUse", "PermissionRequest", "dshApproval":
-            // 与 Vibe Island --approve-for-me 一致：Claude 的 hook 审批直接放行，不弹卡片。
-            if event.source == "claude" {
+            // 自动模式/跳过权限、以及 Claude 的 hook 审批：直接放行（对齐 Vibe --approve-for-me）。
+            if event.source == "claude" || approvalMode != .manual {
                 return allowDirective(source: event.source, event: event.event)
             }
             let desc = toolDescription(event)
@@ -194,7 +262,7 @@ final class AISessionStore: ObservableObject {
             // 去重：同一会话同一问题文本只保留一个卡片（DSH 可能对同一问题发多次 request）。
             pendingQuestions.removeAll { $0.sessionID == q.sessionID && $0.question == q.question }
             pendingQuestions.append(q)
-            upsert(event, status: .waitingApproval, action: "提问：\(first.question)")
+            upsert(event, status: .question, action: "提问：\(first.question)")
             ApprovalNotifier.notify(tool: "DSH 提问", detail: first.question)
             let mark = await waitRawDecision(q.id)   // 只等标记，不经过 directive() 转换
             // mark 形如 __ANSWER__:{"answers":[...]} 或 __ALLOW__/__DENY__
@@ -223,16 +291,28 @@ final class AISessionStore: ObservableObject {
                 sessions[index] = s
             }
         case "PostToolUse", "PostToolUseFailure":
-            // 工具结果可能迟到（晚于 turn/end 的 Stop），此时不能把 done 改回 running。
-            // 只更新工具标签/动作，不碰 status 和 updatedAt。
+            // 工具调用：状态设为 runningTool + 中文动作；但 turn 已结束(done)时不回退。
             if let index = sessions.firstIndex(where: { $0.id == event.sessionID }) {
                 var s = sessions[index]
-                s.lastAction = "工具完成"
+                let activity = Self.toolActivity(event.tool ?? "工具")
+                if s.status != .done && s.status != .interrupted {
+                    s.status = .runningTool
+                    s.updatedAt = Date()
+                }
+                s.activity = activity
+                s.lastAction = activity
                 applyDetail(&s, event: event)
                 sessions[index] = s
             }
-        case "Stop", "AfterAgent", "StopFailure":
-            upsert(event, status: .done, action: "已完成")
+        case "Stop", "AfterAgent":
+            upsert(event, status: .done, action: "已结束")
+            if let i = sessions.firstIndex(where: { $0.id == event.sessionID }) {
+                sessions[i].activity = nil
+                sessions[i].needsAttention = false
+            }
+        case "StopFailure":
+            upsert(event, status: .interrupted, action: "已中断")
+            if let i = sessions.firstIndex(where: { $0.id == event.sessionID }) { sessions[i].needsAttention = true }
         case "SessionEnd":
             remove(event.sessionID)
         case "Notification":
@@ -245,6 +325,20 @@ final class AISessionStore: ObservableObject {
                 sessions[index] = s
             } else {
                 upsert(event, status: .idle, action: event.message ?? "回复")
+            }
+        case "dshSessionInfo":
+            // 插件上报的细粒度会话信息：子 Agent / 后台任务 / 压缩 / 需要注意。
+            if let index = sessions.firstIndex(where: { $0.id == event.sessionID }) {
+                var s = sessions[index]
+                applyDetail(&s, event: event)
+                // 压缩状态显式切换（compact 开始/结束）。
+                if event.compacting {
+                    s.status = .compacting
+                } else if s.status == .compacting {
+                    s.status = .thinking
+                }
+                s.updatedAt = Date()
+                sessions[index] = s
             }
         case "SessionTitle":
             // 标题可能在会话建立之前到达，用 upsert 保证不丢。
@@ -314,6 +408,20 @@ final class AISessionStore: ObservableObject {
         sessions.sort { $0.updatedAt > $1.updatedAt }
     }
 
+    /// 工具名 → 中文动作（对齐 Vibe Island 的 Reading/Searching/Editing…）。
+    static func toolActivity(_ name: String) -> String {
+        let n = name.lowercased()
+        if n.contains("subagent") || n.contains("task") || n.contains("agent") { return "子任务中" }
+        if n.contains("skill") { return "运行技能" }
+        if n.contains("read") || n.contains("cat") { return "读取中" }
+        if n.contains("grep") || n.contains("glob") || n.contains("search") || n.contains("find") { return "搜索中" }
+        if n.contains("write") || n.contains("edit") || n.contains("patch") { return "编辑中" }
+        if n.contains("fetch") || n.contains("web") { return "获取中" }
+        if n.contains("bash") || n.contains("shell") || n.contains("exec") { return "运行中" }
+        if n.contains("think") { return "思考中" }
+        return "执行工具"
+    }
+
     /// 把标题/模型/推理强度补进会话（Vibe Island 风格的详细信息）。
     private func applyDetail(_ s: inout AISession, event: HookEvent) {
         if let t = event.title, !t.isEmpty { s.title = t }
@@ -322,6 +430,9 @@ final class AISessionStore: ObservableObject {
         if let tools = event.toolsJSON { s.toolsJSON = tools }
         if event.toolCount > 0 { s.toolCount = event.toolCount }
         if event.subagents > 0 { s.subagents = event.subagents }
+        if let sa = event.subagentInfoJSON { s.subagentInfo = sa }
+        if let bt = event.backgroundTasksJSON { s.backgroundTasks = bt }
+        if event.needsAttention { s.needsAttention = true }
     }
 
     private func toolDescription(_ event: HookEvent) -> String {
@@ -426,6 +537,10 @@ struct HookEvent {
     var statsJSON: String?
     var questionsJSON: String?
     var settledIDs: [String]?
+    var subagentInfoJSON: String?
+    var backgroundTasksJSON: String?
+    var compacting: Bool = false
+    var needsAttention: Bool = false
 
     static func parse(_ data: Data) -> HookEvent? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
@@ -460,6 +575,14 @@ struct HookEvent {
             e.statsJSON = String(data: sdata, encoding: .utf8)
         }
         if let ids = obj["settledIds"] as? [String] { e.settledIDs = ids }
+        if let sa = obj["subagentInfo"], let d = try? JSONSerialization.data(withJSONObject: sa) {
+            e.subagentInfoJSON = String(data: d, encoding: .utf8)
+        }
+        if let bt = obj["backgroundTasks"], let d = try? JSONSerialization.data(withJSONObject: bt) {
+            e.backgroundTasksJSON = String(data: d, encoding: .utf8)
+        }
+        e.compacting = (obj["compacting"] as? Bool) ?? false
+        e.needsAttention = (obj["needsAttention"] as? Bool) ?? false
         if let input = obj["tool_input"] {
             if let s = input as? String { e.toolInput = s }
             else if let dict = input as? [String: Any] {

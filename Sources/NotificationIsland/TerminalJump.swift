@@ -43,7 +43,7 @@ enum TerminalJump {
         }
     }
 
-    /// 用 AppleScript 让终端激活指定 TTY 的窗口。各终端脚本不同，失败则只激活应用。
+    /// 用 AppleScript / CLI 让终端激活指定 TTY 的窗口。各终端脚本不同，失败则只激活应用。
     private static func focusTTY(_ tty: String, app: String?) {
         let name = app ?? "Terminal"
         let script: String
@@ -62,6 +62,19 @@ enum TerminalJump {
                 end repeat
             end tell
             """
+        } else if name.lowercased().contains("kitty") {
+            // Kitty：需要开启 Remote Control，用 kitty @ focus-window 精确跳转。
+            runShell("/opt/homebrew/bin/kitty @ focus-window --match tty:\(tty)") { activate(name) }
+            return
+        } else if name.lowercased().contains("ghostty") {
+            script = """
+            tell application "Ghostty"
+                activate
+            end tell
+            """
+        } else if name.lowercased().contains("wezterm") {
+            runShell("/opt/homebrew/bin/wezterm cli activate-tab --tab-id 0") { activate(name) }
+            return
         } else {
             script = """
             tell application "Terminal"
@@ -82,5 +95,18 @@ enum TerminalJump {
         var err: NSDictionary?
         let res = s.executeAndReturnError(&err)
         if err != nil || res == nil { activate(name) }
+    }
+
+    private static func runShell(_ command: String, onFail: () -> Void) {
+        let task = Process()
+        task.launchPath = "/bin/bash"
+        task.arguments = ["-lc", command]
+        do {
+            try task.run()
+            task.waitUntilExit()
+            if task.terminationStatus != 0 { onFail() }
+        } catch {
+            onFail()
+        }
     }
 }
