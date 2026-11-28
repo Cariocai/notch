@@ -6,6 +6,7 @@ final class NotificationPanelState: ObservableObject {
     @Published var loaded = false
     @Published var expanded: Set<String> = []
     @Published var searchText: String = ""
+    @Published var expandedSessionID: String? = nil
 
     func clearAll() { items.removeAll() }
 

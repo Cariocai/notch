@@ -13,7 +13,6 @@ struct VibePanelView: View {
     @State private var refreshTick = 0
     @State private var showNotifications = false
     @State private var customAnswers: [String: String] = [:]
-    @State private var expandedID: String?
 
     private var sessions: [AISession] { aiSessions.sessions }
 
@@ -117,7 +116,7 @@ struct VibePanelView: View {
         let userLine = s.lastUserMessage.map { "你：\($0)" }
             ?? (s.lastAction.isEmpty ? "" : "你：\(s.lastAction)")
         let tools = Self.parseTools(s.toolsJSON)
-        let isExpanded = expandedID == s.id
+        let isExpanded = panelState.expandedSessionID == s.id
         let preview = s.lastUserMessage ?? s.lastReply ?? s.lastAction
         return VStack(alignment: .leading, spacing: 8) {
             // 标题行：图标 + 标题 + 模型 chip + 终端图标 + 状态 + 展开箭头 + 归档
@@ -188,7 +187,7 @@ struct VibePanelView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation(.easeInOut(duration: 0.15)) {
-                expandedID = isExpanded ? nil : s.id
+                panelState.expandedSessionID = isExpanded ? nil : s.id
             }
         }
     }

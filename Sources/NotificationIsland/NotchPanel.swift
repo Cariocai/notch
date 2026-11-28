@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 /// 伪刘海屏面板：从屏幕顶部中央展开的 borderless 置顶窗口，取代 popover。
 @MainActor
@@ -12,12 +13,45 @@ final class NotchPanelController {
     private var isShown = false
 
     private let panelWidth: CGFloat = 680
-    private let panelHeight: CGFloat = 580
+    private let minPanelHeight: CGFloat = 200
+    private var cancellables = Set<AnyCancellable>()
+
+    /// 面板高度随内容变化：会话越多越高，展开详情时更高，设屏幕上限。
+    private func desiredHeight(screen: NSScreen) -> CGFloat {
+        let sessions = aiSessions.sessions.count
+        let collapsed = 44 + 40 + 24          // 标题栏 + 通知折叠栏 + padding
+        let perSession: CGFloat = 48          // 折叠态会话行
+        let expandedExtra: CGFloat = panelState.expandedSessionID == nil ? 0 : 160
+        let notificationExtra: CGFloat = 0    // 通知展开内部滚动，不撑高面板
+        let raw = CGFloat(collapsed) + CGFloat(sessions) * perSession + expandedExtra + notificationExtra
+        return min(max(raw, minPanelHeight), screen.frame.height - 80)
+    }
 
     init(store: NotificationStore, panelState: NotificationPanelState, aiSessions: AISessionStore) {
         self.store = store
         self.panelState = panelState
         self.aiSessions = aiSessions
+        // 会话展开/收起、会话数变化时，动态调整面板高度。
+        panelState.$expandedSessionID
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.resizeIfShown() }
+            .store(in: &cancellables)
+        aiSessions.$sessions
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.resizeIfShown() }
+            .store(in: &cancellables)
+    }
+
+    private func resizeIfShown() {
+        guard isShown, let panel, let screen = NSScreen.main else { return }
+        let h = desiredHeight(screen: screen)
+        let f = NSRect(x: panel.frame.minX,
+                       y: screen.frame.maxY - 30 - h,
+                       width: panelWidth, height: h)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.15
+            panel.animator().setFrame(f, display: true)
+        }
     }
 
     func toggle() { isShown ? hide() : show() }
@@ -28,16 +62,18 @@ final class NotchPanelController {
         panelState.items = NotificationReader.recent()
         panelState.loaded = true
         panelState.expanded.removeAll()
+        panelState.expandedSessionID = nil
 
         let screenFrame = screen.frame
         let x = screenFrame.midX - panelWidth / 2
-        // AX 坐标 y 从顶部算；AppKit 从底部算。贴屏幕顶部（菜单栏下方让出 30pt 给刘海）。
+        // AX 坐标 y 从顶部算；AppKit 从底部算。贴屏幕顶部（菜单栏下方让出 30pt）。
         let topInset: CGFloat = 30
+        let height = desiredHeight(screen: screen)
         let fullFrame = NSRect(
             x: x,
-            y: screenFrame.maxY - topInset - panelHeight,
+            y: screenFrame.maxY - topInset - height,
             width: panelWidth,
-            height: panelHeight
+            height: height
         )
         let collapsed = NSRect(x: x, y: fullFrame.maxY - 6, width: panelWidth, height: 6)
 

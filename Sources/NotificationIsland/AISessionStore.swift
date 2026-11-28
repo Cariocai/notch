@@ -185,6 +185,8 @@ final class AISessionStore: ObservableObject {
                 question: first.question, detail: first.detail, header: first.header,
                 options: first.options, multiSelect: first.multiSelect
             )
+            // 去重：同一会话同一问题文本只保留一个卡片（DSH 可能对同一问题发多次 request）。
+            pendingQuestions.removeAll { $0.sessionID == q.sessionID && $0.question == q.question }
             pendingQuestions.append(q)
             upsert(event, status: .waitingApproval, action: "提问：\(first.question)")
             ApprovalNotifier.notify(tool: "DSH 提问", detail: first.question)
@@ -257,8 +259,14 @@ final class AISessionStore: ObservableObject {
 
     /// 回答 DSH 提问：selected 为选中的选项标签，custom 为自定义输入。
     func answer(_ id: String, selected: [String], custom: String? = nil) {
-        guard let cont = decisions.removeValue(forKey: id) else { return }
+        // 先移除卡片（即使 continuation 已不在，也要清掉 UI）。
+        let answered = pendingQuestions.first { $0.id == id }
         pendingQuestions.removeAll { $0.id == id }
+        if let q = answered {
+            // 同一问题的重复卡片一并清掉。
+            pendingQuestions.removeAll { $0.sessionID == q.sessionID && $0.question == q.question }
+        }
+        guard let cont = decisions.removeValue(forKey: id) else { return }
         var item: [String: Any] = ["id": id, "selected": selected]
         if let custom, !custom.isEmpty { item["custom"] = custom }
         let json = (try? JSONSerialization.data(withJSONObject: ["answers": [item]]))
