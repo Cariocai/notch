@@ -67,6 +67,8 @@ export function apply(ctx) {
   const activeQuestionCalls = new Set()
   // 发过 dshQuestion 的会话：轮询时只对它们同步 active question ids。
   const questionSessions = new Set()
+  // 会话 → 当前显示的 question id 集合：user/message 到达时清除（回答已进会话）。
+  const sessionQuestions = new Map()
   // 子 Agent 名称（按会话累积），用于 Notch 显示 "Running N agents"。
   const subagentNames = new Map()
 
@@ -138,6 +140,12 @@ export function apply(ctx) {
           const text = contentText(data.content).slice(0, 200)
           // 用独立事件通知用户消息，避免被后续 tool/call 的动作覆盖。
           if (text) send(session.id, { hook_event_name: 'UserMessage', prompt: text, ...extra })
+          // 用户消息进入会话 = 问答已结束（无论答在 Vibe/Notch/本体）：清除 Notch 卡片。
+          const qids = sessionQuestions.get(session.id)
+          if (qids && qids.size) {
+            send(session.id, { hook_event_name: 'dshQuestionSettled', cwd: process.cwd(), settledIds: Array.from(qids), ...extra })
+            sessionQuestions.delete(session.id)
+          }
         }
         break
       case 'assistant/message': {
@@ -244,6 +252,14 @@ export function apply(ctx) {
     if (activeQuestionCalls.has(signature)) return fallback()
     activeQuestionCalls.add(signature)
     questionSessions.add(sid)
+    // 记录 question id：user/message 到达时据此清除 Notch 卡片。
+    for (const q of (req?.questions ?? [])) {
+      if (q?.id) {
+        let set = sessionQuestions.get(sid) ?? new Set()
+        set.add(String(q.id))
+        sessionQuestions.set(sid, set)
+      }
+    }
     return new Promise(resolve => {
       let settled = false
       const finish = (v) => {
