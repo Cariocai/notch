@@ -65,6 +65,8 @@ export function apply(ctx) {
   // 正在处理的提问 callId：DSH 可能对同一问题发多次 request，重复的委托给宿主 UI，
   // 避免多个 hook 进程同时等待、其中一个挂到超时。
   const activeQuestionCalls = new Set()
+  // 发过 dshQuestion 的会话：轮询时只对它们同步 active question ids。
+  const questionSessions = new Set()
   // 子 Agent 名称（按会话累积），用于 Notch 显示 "Running N agents"。
   const subagentNames = new Map()
 
@@ -85,6 +87,18 @@ export function apply(ctx) {
       try {
         const title = titleCache.get(s.id) || vibeTitle(s) || ''
         send(s.id, { hook_event_name: 'SessionSnapshot', cwd: s.cwd ?? process.cwd(), title: String(title) })
+        // 轮询 active questions：Vibe 回答后即使 onChanged 未触发，也能靠这个清掉 Notch 卡片。
+        if (questionSessions.has(String(s.id)) && projectionsCtx?.snapshot) {
+          try {
+            const snap = projectionsCtx.snapshot(s, ['userQuestions'])
+            const uq = snap?.userQuestions
+            if (!uq) continue
+            const activeIds = (uq.active ?? []).flatMap(q => (q.questions ?? []).map(x => String(x.id ?? ''))).concat(
+              (uq.active ?? []).map(q => String(q.callId ?? ''))
+            ).filter(Boolean)
+            send(String(s.id), { hook_event_name: 'dshQuestionActive', activeIds })
+          } catch {}
+        }
       } catch {}
     }
   }
@@ -229,6 +243,7 @@ export function apply(ctx) {
     const signature = callId || (sid + '|' + JSON.stringify(req?.questions ?? []).slice(0, 200))
     if (activeQuestionCalls.has(signature)) return fallback()
     activeQuestionCalls.add(signature)
+    questionSessions.add(sid)
     return new Promise(resolve => {
       let settled = false
       const finish = (v) => {
@@ -255,12 +270,12 @@ export function apply(ctx) {
     })
   }, { prepend: true }))
 
-  // 会话统计：照 Vibe Island 的接法订阅 sessionProjections 的 sessionStats，
-  // 把轮次/步数/耗时/token 上报给 Notch 面板显示。
-  // ctx.inject 的回调参数就是注入了依赖的 context，直接 .sessionProjections 访问。
+  // sessionProjections：订阅统计/问答结算 + 定期轮询 active questions。
+  let projectionsCtx
   if (ctx.inject) {
     ctx.inject(['sessionProjections'], child => {
       const sp = child.sessionProjections
+      projectionsCtx = sp
       if (!sp?.onChanged) return
       disposers.push(sp.onChanged((session, key, value) => {
         const sid = session?.id ?? session?.header?.id
@@ -279,8 +294,14 @@ export function apply(ctx) {
           })
         } else if (key === 'userQuestions' && value) {
           // 问题在任意端（Vibe/DSH 本体/本面板）被回答后进入 settled，
-          // 通知 Notch 清掉对应卡片，避免幽灵提问残留。
-          const settledIds = (value.settled ?? []).map(x => String(x.callId ?? '')).filter(Boolean)
+          // 通知 Notch 清掉对应卡片。用 answers[].id（question id）优先，callId 兜底。
+          const settledIds = []
+          for (const item of (value.settled ?? [])) {
+            for (const a of (item.answers ?? [])) {
+              if (a?.id) settledIds.push(String(a.id))
+            }
+            if (item.callId) settledIds.push(String(item.callId))
+          }
           if (settledIds.length) {
             send(String(sid), {
               hook_event_name: 'dshQuestionSettled',

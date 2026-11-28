@@ -281,6 +281,21 @@ final class AISessionStore: ObservableObject {
                 pendingQuestions.removeAll { $0.id == q.id }
             }
             return "{}"
+        case "dshQuestionActive":
+            // 插件轮询上报仍活跃的问题 id（question id + callId）：清掉已不在活跃集的卡片。
+            // 这是 onChanged 失效时的兜底，确保 Vibe 回答后 Notch 及时同步。
+            guard let active = event.settledIDs else { return "{}" }  // 复用 settledIDs 字段承载 activeIds
+            let stale = pendingQuestions.filter { q in
+                let ids = [q.id, q.callId ?? ""].filter { !$0.isEmpty }
+                return !ids.contains { active.contains($0) }
+            }
+            for q in stale {
+                if let cont = decisions.removeValue(forKey: q.id) {
+                    cont.resume(returning: "__ANSWER__:{\"answers\":[]}")
+                }
+                pendingQuestions.removeAll { $0.id == q.id }
+            }
+            return "{}"
         case "dshStats":
             // 统计上报作为活动心跳：更新 stats + updatedAt，但不碰状态（状态由 turn/start/end 控制）。
             if let index = sessions.firstIndex(where: { $0.id == event.sessionID }) {
@@ -575,6 +590,7 @@ struct HookEvent {
             e.statsJSON = String(data: sdata, encoding: .utf8)
         }
         if let ids = obj["settledIds"] as? [String] { e.settledIDs = ids }
+        else if let ids = obj["activeIds"] as? [String] { e.settledIDs = ids }
         if let sa = obj["subagentInfo"], let d = try? JSONSerialization.data(withJSONObject: sa) {
             e.subagentInfoJSON = String(data: d, encoding: .utf8)
         }
