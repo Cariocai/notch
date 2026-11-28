@@ -456,7 +456,7 @@ struct AISessionsView: View {
     }
 
     /// 运行中没有新事件超过 45 秒，视为已完成（避免空闲会话一直转）。
-    private func effectiveStatus(_ session: AISession) -> AISession.Status { session.status }
+    private func effectiveStatus(_ session: AISession) -> AISession.Status { sessions.effectiveStatus(session) }
 
     private func statusText(_ s: AISession.Status) -> String {
         switch s {

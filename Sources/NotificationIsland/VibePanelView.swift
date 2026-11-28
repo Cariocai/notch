@@ -412,7 +412,7 @@ struct VibePanelView: View {
         if s.tool == "dsh" { return "DSH App" }
         return s.terminalApp.map { $0.lowercased() == "otty" ? "Otty" : $0 } ?? "终端"
     }
-    private func effectiveStatus(_ s: AISession) -> AISession.Status { s.status }
+    private func effectiveStatus(_ s: AISession) -> AISession.Status { aiSessions.effectiveStatus(s) }
     private static func agoText(_ date: Date) -> String {
         let d = Date().timeIntervalSince(date)
         if d < 60 { return "刚刚" }

@@ -16,13 +16,24 @@ final class NotchPanelController {
     private let minPanelHeight: CGFloat = 200
     private var cancellables = Set<AnyCancellable>()
 
+    /// 面板出现在鼠标所在屏幕（多显示器）；找不到退回主屏。
+    private func targetScreen() -> NSScreen? {
+        let loc = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(loc) }) {
+            return screen
+        }
+        return NSScreen.main
+    }
+
     /// 面板高度随内容变化：会话越多越高，展开详情时更高，设屏幕上限。
     private func desiredHeight(screen: NSScreen) -> CGFloat {
         let sessions = aiSessions.sessions.count
         let collapsed = 44 + 40 + 24          // 标题栏 + 通知折叠栏 + padding
         let perSession: CGFloat = 48          // 折叠态会话行
         let expandedExtra: CGFloat = panelState.expandedSessionID == nil ? 0 : 160
-        let notificationExtra: CGFloat = panelState.showNotificationsExpanded ? 250 : 0
+        // 通知展开：搜索框+按钮约 40px，每条约 30px，上限 250（超出内部滚动）。
+        let notificationExtra: CGFloat = panelState.showNotificationsExpanded
+            ? min(40 + CGFloat(panelState.items.count) * 30, 250) : 0
         let raw = CGFloat(collapsed) + CGFloat(sessions) * perSession + expandedExtra + notificationExtra
         return min(max(raw, minPanelHeight), screen.frame.height - 80)
     }
@@ -40,6 +51,10 @@ final class NotchPanelController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.resizeIfShown() }
             .store(in: &cancellables)
+        panelState.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.resizeIfShown() }
+            .store(in: &cancellables)
         aiSessions.$sessions
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.resizeIfShown() }
@@ -47,7 +62,7 @@ final class NotchPanelController {
     }
 
     private func resizeIfShown() {
-        guard isShown, let panel, let screen = NSScreen.main else { return }
+        guard isShown, let panel, let screen = targetScreen() else { return }
         let h = desiredHeight(screen: screen)
         let f = NSRect(x: panel.frame.minX,
                        y: screen.frame.maxY - 30 - h,
@@ -61,7 +76,7 @@ final class NotchPanelController {
     func toggle() { isShown ? hide() : show() }
 
     func show() {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = targetScreen() else { return }
         // 每次打开重新读通知库、收起展开项（与原 popover 行为一致）。
         panelState.items = NotificationReader.recent()
         panelState.loaded = true

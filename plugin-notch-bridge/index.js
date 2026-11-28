@@ -62,6 +62,9 @@ export function apply(ctx) {
   const toolCalls = new Map()
   // 标题缓存：sessionTitle.get() 会 fold 全部历史事件，只在 turn/start 读一次并缓存。
   const titleCache = new Map()
+  // 正在处理的提问 callId：DSH 可能对同一问题发多次 request，重复的委托给宿主 UI，
+  // 避免多个 hook 进程同时等待、其中一个挂到超时。
+  const activeQuestionCalls = new Set()
 
   // 把所有活跃会话快照发给 Notch：首次 + 每 3 秒重发。
   // Notch 随时可能重启，定期重发保证它能重新拿到全部会话（对齐 Vibe Island）。
@@ -195,14 +198,24 @@ export function apply(ctx) {
   disposers.push(ctx.on('user-questions/request', (req, next) => {
     const sid = String(req?.agent?.session?.id ?? req?.sessionId ?? 'main')
     const fallback = () => (typeof next === 'function' ? next() : Promise.resolve({ answers: [] }))
+    const callId = String(req?.wait?.callId ?? '')
+    // 去重：callId 相同（或退化为会话+问题文本签名）的重复 request 直接交还宿主 UI。
+    const signature = callId || (sid + '|' + JSON.stringify(req?.questions ?? []).slice(0, 200))
+    if (activeQuestionCalls.has(signature)) return fallback()
+    activeQuestionCalls.add(signature)
     return new Promise(resolve => {
       let settled = false
-      const finish = (v) => { if (!settled) { settled = true; resolve(v) } }
+      const finish = (v) => {
+        if (settled) return
+        settled = true
+        activeQuestionCalls.delete(signature)
+        resolve(v)
+      }
       try {
         send(sid, {
           hook_event_name: 'dshQuestion',
           cwd: process.cwd(),
-          callId: String(req?.wait?.callId ?? ''),
+          callId,
           questions: req?.questions ?? []
         }, reply => {
           const answers = reply?.answers

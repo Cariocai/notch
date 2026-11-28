@@ -107,6 +107,12 @@ final class AISessionStore: ObservableObject {
     /// 会话总数（Vibe 逻辑：所有存在的会话都算，与是否正在执行无关）。
     var activeCount: Int { sessions.count }
 
+    /// 有效状态：running 超 10 分钟无活动视为 done（Stop 事件丢失时的兜底；stats 心跳会刷新活跃会话）。
+    func effectiveStatus(_ s: AISession) -> AISession.Status {
+        if s.status == .running, Date().timeIntervalSince(s.updatedAt) > 600 { return .done }
+        return s.status
+    }
+
     /// 归档会话：从列表移除并记住 id，防止后续 hook 事件重建；用户再次发言会自动恢复。
     func archive(_ id: String) {
         archivedIDs.insert(id)
