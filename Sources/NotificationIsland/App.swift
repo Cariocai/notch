@@ -56,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 自动安装 DSH 桥接插件到稳定目录并注册（对齐 Vibe Island 的无感安装）。
+        DshPluginInstaller.installIfNeeded()
         showPermissionOnboardingIfNeeded()
         NotificationCenter.default.addObserver(
             self,

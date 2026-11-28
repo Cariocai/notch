@@ -15,7 +15,7 @@ app_sources = ["App.swift","AppAdapter.swift","AppLauncher.swift","AIAdapter.swi
                "AISettingsStore.swift","AISessionStore.swift","AISessionsView.swift","PreferencesStore.swift","HookServer.swift","TerminalJump.swift","NotificationDBWatcher.swift","ApprovalNotifier.swift","GlobalHotKey.swift","Diagnostics.swift","ChangelogView.swift","UpdateChecker.swift","Config.swift","DingTalkAdapter.swift","Log.swift",
                "MenuBarBadgeReader.swift","Models.swift","NotchBarView.swift","NotchPanel.swift","VibePanelView.swift",
                "NotificationStore.swift","NotificationReader.swift","NotificationOpener.swift","AppInfo.swift","SettingsView.swift","WeChatAdapter.swift",
-               "WidgetSnapshot.swift"]
+               "WidgetSnapshot.swift","DshPluginInstaller.swift"]
 widget_sources = ["NotificationIslandWidget.swift"]
 
 ids = {}
@@ -23,6 +23,7 @@ for key in ["project","mainGroup","productsGroup","appGroup","widgetGroup",
             "appTarget","widgetTarget","appProduct","widgetProduct",
             "infoAppRef","infoWidgetRef","appEntitlementsRef","widgetEntitlementsRef",
             "iconRef","iconBuild","changelogRef","changelogBuild","hookScriptRef","hookScriptBuild","installScriptRef","installScriptBuild",
+            "pluginJsRef","pluginJsBuild","pluginPkgRef","pluginPkgBuild",
             "appSourcesPhase","appFrameworksPhase","appResourcesPhase","appEmbedPhase",
             "widgetSourcesPhase","widgetFrameworksPhase","widgetResourcesPhase",
             "projDebug","projRelease","appDebug","appRelease","widgetDebug","widgetRelease",
@@ -139,6 +140,8 @@ for icon in agent_icons:
 A(f"\t\t{ids['changelogRef']} /* CHANGELOG.md */ = {{isa = PBXFileReference; lastKnownFileType = text; path = CHANGELOG.md; sourceTree = \"<group>\"; }};")
 A(f"\t\t{ids['hookScriptRef']} /* notch-hook.py */ = {{isa = PBXFileReference; lastKnownFileType = text.script.python; path = \"scripts/notch-hook.py\"; sourceTree = SOURCE_ROOT; }};")
 A(f"\t\t{ids['installScriptRef']} /* notch-hook-install.py */ = {{isa = PBXFileReference; lastKnownFileType = text.script.python; path = \"scripts/notch-hook-install.py\"; sourceTree = SOURCE_ROOT; }};")
+A(f"\t\t{ids['pluginJsRef']} /* index.js */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = \"plugin-notch-bridge/index.js\"; sourceTree = SOURCE_ROOT; }};")
+A(f"\t\t{ids['pluginPkgRef']} /* package.json */ = {{isa = PBXFileReference; lastKnownFileType = text.json; path = \"plugin-notch-bridge/package.json\"; sourceTree = SOURCE_ROOT; }};")
 for name in app_sources:
     A(f"\t\t{app_ref[name]} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = \"<group>\"; }};")
 for name in widget_sources:
@@ -179,6 +182,8 @@ A(f'''
 				{icon_group_lines}
 				{ids['hookScriptRef']} /* notch-hook.py */,
 				{ids['installScriptRef']} /* notch-hook-install.py */,
+				{ids['pluginJsRef']} /* index.js */,
+				{ids['pluginPkgRef']} /* package.json */,
 				{ids['productsGroup']} /* Products */,
 			);
 			sourceTree = "<group>";
@@ -226,6 +231,8 @@ for icon in agent_icons:
 A(f"\t\t{ids['changelogBuild']} /* CHANGELOG.md in Resources */ = {{isa = PBXBuildFile; fileRef = {ids['changelogRef']} /* CHANGELOG.md */; }};")
 A(f"\t\t{ids['hookScriptBuild']} /* notch-hook.py in Resources */ = {{isa = PBXBuildFile; fileRef = {ids['hookScriptRef']} /* notch-hook.py */; }};")
 A(f"\t\t{ids['installScriptBuild']} /* notch-hook-install.py in Resources */ = {{isa = PBXBuildFile; fileRef = {ids['installScriptRef']} /* notch-hook-install.py */; }};")
+A(f"\t\t{ids['pluginJsBuild']} /* index.js in Resources */ = {{isa = PBXBuildFile; fileRef = {ids['pluginJsRef']} /* index.js */; }};")
+A(f"\t\t{ids['pluginPkgBuild']} /* package.json in Resources */ = {{isa = PBXBuildFile; fileRef = {ids['pluginPkgRef']} /* package.json */; }};")
 A("/* End PBXBuildFile section */")
 
 A(f'''
@@ -254,6 +261,8 @@ A(f'''
 				{ids['changelogBuild']} /* CHANGELOG.md in Resources */,
 				{ids['hookScriptBuild']} /* notch-hook.py in Resources */,
 				{ids['installScriptBuild']} /* notch-hook-install.py in Resources */,
+				{ids['pluginJsBuild']} /* index.js in Resources */,
+				{ids['pluginPkgBuild']} /* package.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};
