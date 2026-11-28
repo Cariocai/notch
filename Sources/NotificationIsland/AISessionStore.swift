@@ -269,10 +269,10 @@ final class AISessionStore: ObservableObject {
             return questionDirective(mark: mark, questions: questions)
         case "dshQuestionSettled":
             // 问题在别处（Vibe / DSH 本体 / 本面板）已结算：清除卡片并释放等待。
+            // 插件可能发 question id 或 callId，两者都匹配。
             guard let ids = event.settledIDs, !ids.isEmpty else { return "{}" }
             let matched = pendingQuestions.filter { q in
-                guard let cid = q.callId, !cid.isEmpty else { return false }
-                return ids.contains(cid)
+                ids.contains(q.id) || (q.callId.map { ids.contains($0) } ?? false)
             }
             for q in matched {
                 if let cont = decisions.removeValue(forKey: q.id) {
