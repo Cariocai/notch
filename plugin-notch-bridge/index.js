@@ -1,0 +1,245 @@
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+
+const SOCK = path.join(os.homedir(), 'Library', 'Application Support', 'Notch', 'hooks.sock')
+
+// 向 Notch 发事件。回调用来接收 directive（审批场景）。
+function send(sessionID, payload, onResponse) {
+  try {
+    const socket = net.createConnection(SOCK)
+    let buf = ''
+    socket.on('connect', () => socket.write(JSON.stringify({ ...payload, session_id: 'dsh-' + sessionID, __notch_source: 'dsh' }) + '\n'))
+    socket.on('data', d => {
+      buf += d.toString()
+      if (buf.includes('\n')) { try { onResponse?.(JSON.parse(buf.split('\n')[0])) } catch {} socket.end() }
+    })
+    socket.on('error', () => {})
+    socket.setTimeout(35000, () => socket.destroy())  // 审批最多等 30 秒
+  } catch {
+    // fail-open 由调用方处理
+  }
+}
+
+// 系统注入的内容（不是用户真实输入）：system-reminder、时间采样行、时区提示。
+const isSystemInjected = t => /^\s*<system-reminder>/.test(t)
+  || /^Time sampled while preparing turn/.test(t)
+  || /^Browser time zone for this request/.test(t)
+// 从 content block 数组取文本；过滤系统注入，只保留真实用户输入。
+const contentText = (content, ignoreSystem = true) => {
+  if (typeof content === 'string') return !(ignoreSystem && isSystemInjected(content)) ? content : ''
+  if (!Array.isArray(content)) return ''
+  return content.map(b => {
+    if (b?.type !== 'text') return ''
+    const t = String(b.text ?? '')
+    if (ignoreSystem && isSystemInjected(t)) return ''
+    return t
+  }).filter(Boolean).join(' ')
+}
+// assistant/message 的真实文本在 data.message.content（含 reasoning/tool-call/text block）。
+const assistantText = data => contentText(data?.message?.content ?? data?.content, false).slice(0, 140)
+
+// 生成 Vibe Island 风格标题："项目 · 首条用户消息预览"。
+function vibeTitle(session) {
+  try {
+    const project = String(session?.cwd ?? process.cwd()).split('/').filter(Boolean).pop() || '会话'
+    let first = ''
+    const events = session?.snapshotEvents?.() ?? []
+    for (const ev of events) {
+      if (ev.type !== 'user/message') continue
+      const text = contentText(ev.data?.content)
+      if (text) { first = text; break }
+    }
+    if (!first) return project
+    const preview = first.length > 16 ? first.slice(0, 16) + '…' : first
+    return project + ' · ' + preview
+  } catch { return '' }
+}
+
+export function apply(ctx) {
+  const disposers = []
+  // 每个会话最近的工具调用（用于 Notch 显示工具标签行）。
+  const toolCalls = new Map()
+  // 标题缓存：sessionTitle.get() 会 fold 全部历史事件，只在 turn/start 读一次并缓存。
+  const titleCache = new Map()
+
+  // 把所有活跃会话快照发给 Notch：首次 + 每 3 秒重发。
+  // Notch 随时可能重启，定期重发保证它能重新拿到全部会话（对齐 Vibe Island）。
+  // 用 titleCache/header 的标题，不调 sessionTitle.get() 以免重复 fold 全量事件。
+  let sessionsCtx
+  if (ctx.inject) {
+    disposers.push(ctx.inject(['sessions'], child => {
+      sessionsCtx = child
+      broadcastSnapshots()
+    }))
+  }
+  function broadcastSnapshots() {
+    let list = []
+    try { list = sessionsCtx?.sessions?.list?.() ?? [] } catch {}
+    for (const s of list) {
+      try {
+        const title = titleCache.get(s.id) || vibeTitle(s) || ''
+        send(s.id, { hook_event_name: 'SessionSnapshot', cwd: s.cwd ?? process.cwd(), title: String(title) })
+      } catch {}
+    }
+  }
+  const snapshotTimer = setInterval(broadcastSnapshots, 3000)
+
+  // 清理定时器，避免插件卸载后继续重发。
+  disposers.push(() => clearInterval(snapshotTimer))
+
+  // 会话状态：与 Vibe Island 一致，把标题/模型/回复等丰富字段一并转发。
+  disposers.push(ctx.on('session/event', (session, event) => {
+    const data = event.data ?? {}
+    // 取会话标题与模型配置（照 Vibe Island 的 requestHeader().config）
+    const header = session?.header ?? session?.meta ?? {}
+    let requestConfig
+    if (event.type === 'turn/start' || event.type === 'turn/end') {
+      try {
+        const config = session?.requestHeader?.()?.config
+        if (config) requestConfig = { model: config.model, reasoningEffort: config.reasoningEffort }
+      } catch {}
+    }
+    // 标题：Vibe 风格「项目 · 首条用户消息」，turn/start 时算一次缓存复用。
+    if (event.type === 'turn/start' && !titleCache.has(session.id)) {
+      const t = vibeTitle(session)
+      if (t) titleCache.set(session.id, t)
+    }
+    const extra = {
+      cwd: process.cwd(),
+      title: String(titleCache.get(session.id) || header.title || header.name || data.title || ''),
+      ...(requestConfig ?? {})
+    }
+    switch (event.type) {
+      case 'turn/start':
+        send(session.id, { hook_event_name: 'UserPromptSubmit', prompt: '', ...extra })
+        break
+      case 'user/message':
+        if (!event.surfaceOp || event.surfaceOp === 'append') {
+          const text = contentText(data.content).slice(0, 200)
+          // 用独立事件通知用户消息，避免被后续 tool/call 的动作覆盖。
+          if (text) send(session.id, { hook_event_name: 'UserMessage', prompt: text, ...extra })
+        }
+        break
+      case 'assistant/message': {
+        const text = assistantText(data)
+        if (text) send(session.id, { hook_event_name: 'Notification', message: text, ...extra })
+        break
+      }
+      case 'session/title': {
+        const title = String(data.title ?? data.text ?? '')
+        if (title) {
+          titleCache.set(session.id, title)
+          send(session.id, { hook_event_name: 'SessionTitle', title, ...extra })
+        }
+        break
+      }
+      case 'tool/call': {
+        const name = String(data.name ?? '工具')
+        // 累积该会话最近的工具调用，像 Vibe Island 的工具标签行。
+        const list = toolCalls.get(session.id) ?? []
+        const last = list[list.length - 1]
+        if (last?.name !== name || Date.now() - (last?.at ?? 0) > 500) {
+          list.push({ name, at: Date.now() })
+          if (list.length > 12) list.shift()
+          toolCalls.set(session.id, list)
+        }
+        const names = list.map(x => x.name).slice(-6)
+        const subagents = names.filter(n => /subagent|agent|teammate|spawn/i.test(n)).length
+        send(session.id, {
+          hook_event_name: 'PostToolUse', tool_name: name,
+          tools: names, toolCount: list.length, subagents, ...extra
+        })
+        break
+      }
+      case 'turn/end':
+        send(session.id, { hook_event_name: 'Stop', ...extra })
+        toolCalls.delete(session.id)
+        break
+    }
+  }, { global: true }))
+
+  // 审批：waterfall 语义——返回 Promise<ApprovalOutcome> 来 claim，
+  // Notch 答复后 resolve('allowed-once'|'rejected')；失败/超时 return next() 委托给宿主 UI。
+  // Outcome 是字符串，不是对象（见 docs/subsystems/approval.zh.md）。
+  disposers.push(ctx.on('approval/request', (req, next) => {
+    const sid = String(req?.agent?.session?.id ?? req?.sessionId ?? 'main')
+    const fallback = () => (typeof next === 'function' ? next() : Promise.resolve('unavailable'))
+    return new Promise(resolve => {
+      let settled = false
+      const finish = (v) => { if (!settled) { settled = true; resolve(v) } }
+
+      try {
+        send(sid, {
+          hook_event_name: 'dshApproval',
+          cwd: process.cwd(),
+          tool_name: String(req?.toolName ?? 'tool'),
+          tool_use_id: String(req?.callId ?? ''),
+          prompt: String(req?.displayReason ?? req?.reason ?? '')
+        }, reply => {
+          // reply 无 outcome（超时/失败）→ 回退宿主，绝不误判为拒绝。
+          if (reply?.outcome === 'allow') finish('allowed-once')
+          else if (reply?.outcome === 'deny') finish('rejected')
+          else finish(fallback())
+        })
+      } catch {
+        finish(fallback())
+      }
+      // 30 秒超时：回退给宿主 UI，绝不卡住 agent。
+      setTimeout(() => { if (!settled) finish(fallback()) }, 32000)
+    })
+  }, { prepend: true }))
+
+  // DSH 提问：把 questions 转发到 Notch 面板，用户点选项/输入回答后回传。
+  // waterfall 语义同审批：失败/超时 return next() 委托给 DSH 自己的 UI。
+  disposers.push(ctx.on('user-questions/request', (req, next) => {
+    const sid = String(req?.agent?.session?.id ?? req?.sessionId ?? 'main')
+    const fallback = () => (typeof next === 'function' ? next() : Promise.resolve({ answers: [] }))
+    return new Promise(resolve => {
+      let settled = false
+      const finish = (v) => { if (!settled) { settled = true; resolve(v) } }
+      try {
+        send(sid, {
+          hook_event_name: 'dshQuestion',
+          cwd: process.cwd(),
+          questions: req?.questions ?? []
+        }, reply => {
+          const answers = reply?.answers
+          if (Array.isArray(answers) && answers.length) finish({ answers })
+          else finish(fallback())
+        })
+      } catch {
+        finish(fallback())
+      }
+      setTimeout(() => { if (!settled) finish(fallback()) }, 32000)
+    })
+  }, { prepend: true }))
+
+  // 会话统计：照 Vibe Island 的接法订阅 sessionProjections 的 sessionStats，
+  // 把轮次/步数/耗时/token 上报给 Notch 面板显示。
+  // ctx.inject 的回调参数就是注入了依赖的 context，直接 .sessionProjections 访问。
+  if (ctx.inject) {
+    ctx.inject(['sessionProjections'], child => {
+      const sp = child.sessionProjections
+      if (!sp?.onChanged) return
+      disposers.push(sp.onChanged((session, key, value) => {
+        if (key !== 'sessionStats' || !value) return
+        const sid = session?.id ?? session?.header?.id
+        if (!sid) return
+        send(String(sid), {
+          hook_event_name: 'dshStats',
+          cwd: process.cwd(),
+          stats: {
+            turns: value.turns ?? 0,
+            steps: value.steps ?? 0,
+            llmMs: value.llmMs ?? 0,
+            toolMs: value.toolMs ?? 0,
+            decodeTokens: value.decodeTokens ?? 0
+          }
+        })
+      }))
+    })
+  }
+
+  return () => disposers.forEach(fn => { try { fn() } catch {} })
+}

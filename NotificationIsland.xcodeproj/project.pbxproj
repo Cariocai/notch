@@ -1,0 +1,524 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXProject section */
+		AD16247706EE45518CB2744C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					1AA4F8FFB92B492A94C39D3A = { CreatedOnToolsVersion = 27.2; };
+					B58833148D8F44FB9F0E0F7A = {
+						CreatedOnToolsVersion = 27.2;
+						EmbedInApplication = D14C7935D0014BA29EE6321D /* NotificationIsland.app */;
+					};
+				};
+			};
+			buildConfigurationList = F2ECE9026E774659A5535633 /* Build configuration list for PBXProject */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = ( en, Base );
+			mainGroup = 0A410F9087B84072A5D65E70;
+			productRefGroup = DA30CFAE77004B8DB317ECA5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1AA4F8FFB92B492A94C39D3A /* NotificationIsland */,
+				B58833148D8F44FB9F0E0F7A /* NotificationIslandWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXNativeTarget section */
+		1AA4F8FFB92B492A94C39D3A /* NotificationIsland */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9903EEAAC96F49F5BC82CF59 /* Build configuration list for PBXNativeTarget "NotificationIsland" */;
+			buildPhases = (
+				5EFE436EC4974966B55DC474 /* Sources */,
+				607EA99C5BFC4CF99B753A7F /* Frameworks */,
+				AAA6E51A6F094A92891E0661 /* Resources */,
+				F1D0B11C32534D31A2BC9D60 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotificationIsland;
+			productName = NotificationIsland;
+			productReference = D14C7935D0014BA29EE6321D /* NotificationIsland.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B58833148D8F44FB9F0E0F7A /* NotificationIslandWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 014609020F0E496C983D55F6 /* Build configuration list for PBXNativeTarget "NotificationIslandWidget" */;
+			buildPhases = (
+				BB8C3D094A674E42AF8FF1C3 /* Sources */,
+				4568B83D53194BA1B58CEEC4 /* Frameworks */,
+				E45E82FF59EC457D947937E9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotificationIslandWidget;
+			productName = NotificationIslandWidget;
+			productReference = 5847E9A756C648369E3FD1D2 /* NotificationIslandWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXFileReference section */
+		D14C7935D0014BA29EE6321D /* NotificationIsland.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotificationIsland.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5847E9A756C648369E3FD1D2 /* NotificationIslandWidget.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = NotificationIslandWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		96C4913A008644F88B572C4D /* Info-App.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-App.plist"; sourceTree = SOURCE_ROOT; };
+		F5BC16D240BD41E8B80251FB /* Info-Widget.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Widget.plist"; sourceTree = SOURCE_ROOT; };
+		171843B854FF4F1488409473 /* app.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "scripts/app.entitlements"; sourceTree = SOURCE_ROOT; };
+		B3AB5DBE318444A59194F991 /* widget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "scripts/widget.entitlements"; sourceTree = SOURCE_ROOT; };
+		9F4F1B7D94CE40C893E93AF8 /* Notch.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Notch.icns; sourceTree = "<group>"; };
+		2ECFED2148194AF1B7D4B1D9 /* dsh-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/dsh-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		AA1C7D51C24C466D9E248B73 /* claude-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/claude-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		85A3A291E7F84FB88FAF513F /* codex-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/codex-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		C8E1C4EF604C4E00A90C4A16 /* deepseek-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/deepseek-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		8674D2B5BCD14F888FBA7693 /* workbuddy-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/workbuddy-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		A64F0566CA504744A2B3B936 /* qoder-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/qoder-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		5D527294EF554AE8896A5727 /* codebuddy-agent-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AgentIcons/codebuddy-agent-icon.png"; sourceTree = SOURCE_ROOT; };
+		7510CE093ABC4291AE0C9922 /* CHANGELOG.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = CHANGELOG.md; sourceTree = "<group>"; };
+		82894362DD7C4D7180CFC6E2 /* notch-hook.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = "scripts/notch-hook.py"; sourceTree = SOURCE_ROOT; };
+		163D293B774B4E1A8458A60D /* notch-hook-install.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = "scripts/notch-hook-install.py"; sourceTree = SOURCE_ROOT; };
+		FE6986013769478FAE355F0D /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		05100A8FD5D6494B98F66155 /* AppAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAdapter.swift; sourceTree = "<group>"; };
+		EC915C1273564533A4E92F0F /* AppLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLauncher.swift; sourceTree = "<group>"; };
+		BEEA871251D746FAB22BA0A4 /* AIAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIAdapter.swift; sourceTree = "<group>"; };
+		7FB1553D29C3467DBC749E6E /* AISettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISettingsStore.swift; sourceTree = "<group>"; };
+		375492FB224D416688846860 /* AISessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISessionStore.swift; sourceTree = "<group>"; };
+		EDAFCE99516046049B90F5FE /* AISessionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISessionsView.swift; sourceTree = "<group>"; };
+		66A99CB2FC684C6C9D20A87C /* PreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesStore.swift; sourceTree = "<group>"; };
+		DED78CA4B1C64A16B5AABF2B /* HookServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HookServer.swift; sourceTree = "<group>"; };
+		2D46253B446545F0A8C876E9 /* TerminalJump.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalJump.swift; sourceTree = "<group>"; };
+		ABE2B3E3AA5D45CAB975315D /* NotificationDBWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationDBWatcher.swift; sourceTree = "<group>"; };
+		14F0605C01904947B71AF538 /* ApprovalNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalNotifier.swift; sourceTree = "<group>"; };
+		73B15881C1034F5D80674727 /* GlobalHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKey.swift; sourceTree = "<group>"; };
+		4B8D69A923024E87961E6F02 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
+		BA5CC31417A64DF6B89B4339 /* ChangelogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangelogView.swift; sourceTree = "<group>"; };
+		52AAB693BCE24652AB806761 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
+		85C87E658AA844378B52C1E5 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		E85D75D3B0A542CBA46CD96F /* DingTalkAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DingTalkAdapter.swift; sourceTree = "<group>"; };
+		B53315EC36DD438D8BF3D5C5 /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		EB2FCB1C34C94B00B9DC664B /* MenuBarBadgeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarBadgeReader.swift; sourceTree = "<group>"; };
+		5F73D43BF2E0408A8A576C78 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		E52A127CC3974331868DB7E4 /* NotchBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchBarView.swift; sourceTree = "<group>"; };
+		4574F7FE80FC4135AFADA488 /* NotchPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPanel.swift; sourceTree = "<group>"; };
+		E76CF15CCCE943CCB729761A /* VibePanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibePanelView.swift; sourceTree = "<group>"; };
+		F501D163C49C470E8520F851 /* NotificationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationStore.swift; sourceTree = "<group>"; };
+		0AF4794D0A8F42A8BEB47F9F /* NotificationReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationReader.swift; sourceTree = "<group>"; };
+		D20FDAD1B9E042948A4D9D32 /* NotificationOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationOpener.swift; sourceTree = "<group>"; };
+		AFCCD433C98C4B2A87D2C9D3 /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
+		0D5C24AF442940F3BA50884B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		9F85F6DB20A540BA8E0DB481 /* WeChatAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatAdapter.swift; sourceTree = "<group>"; };
+		C48BA610EBB6494BBC48B9E7 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		AF6A54FF3FFE4F6F9969117F /* NotificationIslandWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationIslandWidget.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		607EA99C5BFC4CF99B753A7F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4568B83D53194BA1B58CEEC4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0A410F9087B84072A5D65E70 = {
+			isa = PBXGroup;
+			children = (
+				2A97C33CDA5946D19312F371 /* NotificationIsland */,
+				4C9058E961BE466A981A3AD9 /* NotificationIslandWidget */,
+				96C4913A008644F88B572C4D /* Info-App.plist */,
+				F5BC16D240BD41E8B80251FB /* Info-Widget.plist */,
+				171843B854FF4F1488409473 /* app.entitlements */,
+				B3AB5DBE318444A59194F991 /* widget.entitlements */,
+				9F4F1B7D94CE40C893E93AF8 /* Notch.icns */,
+				7510CE093ABC4291AE0C9922 /* CHANGELOG.md */,
+								2ECFED2148194AF1B7D4B1D9 /* dsh-agent-icon.png */,
+				AA1C7D51C24C466D9E248B73 /* claude-agent-icon.png */,
+				85A3A291E7F84FB88FAF513F /* codex-agent-icon.png */,
+				C8E1C4EF604C4E00A90C4A16 /* deepseek-agent-icon.png */,
+				8674D2B5BCD14F888FBA7693 /* workbuddy-agent-icon.png */,
+				A64F0566CA504744A2B3B936 /* qoder-agent-icon.png */,
+				5D527294EF554AE8896A5727 /* codebuddy-agent-icon.png */,
+				82894362DD7C4D7180CFC6E2 /* notch-hook.py */,
+				163D293B774B4E1A8458A60D /* notch-hook-install.py */,
+				DA30CFAE77004B8DB317ECA5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DA30CFAE77004B8DB317ECA5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D14C7935D0014BA29EE6321D /* NotificationIsland.app */,
+				5847E9A756C648369E3FD1D2 /* NotificationIslandWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2A97C33CDA5946D19312F371 /* NotificationIsland */ = {
+			isa = PBXGroup;
+			children = (
+				FE6986013769478FAE355F0D /* App.swift */,
+				05100A8FD5D6494B98F66155 /* AppAdapter.swift */,
+				EC915C1273564533A4E92F0F /* AppLauncher.swift */,
+				BEEA871251D746FAB22BA0A4 /* AIAdapter.swift */,
+				7FB1553D29C3467DBC749E6E /* AISettingsStore.swift */,
+				375492FB224D416688846860 /* AISessionStore.swift */,
+				EDAFCE99516046049B90F5FE /* AISessionsView.swift */,
+				66A99CB2FC684C6C9D20A87C /* PreferencesStore.swift */,
+				DED78CA4B1C64A16B5AABF2B /* HookServer.swift */,
+				2D46253B446545F0A8C876E9 /* TerminalJump.swift */,
+				ABE2B3E3AA5D45CAB975315D /* NotificationDBWatcher.swift */,
+				14F0605C01904947B71AF538 /* ApprovalNotifier.swift */,
+				73B15881C1034F5D80674727 /* GlobalHotKey.swift */,
+				4B8D69A923024E87961E6F02 /* Diagnostics.swift */,
+				BA5CC31417A64DF6B89B4339 /* ChangelogView.swift */,
+				52AAB693BCE24652AB806761 /* UpdateChecker.swift */,
+				85C87E658AA844378B52C1E5 /* Config.swift */,
+				E85D75D3B0A542CBA46CD96F /* DingTalkAdapter.swift */,
+				B53315EC36DD438D8BF3D5C5 /* Log.swift */,
+				EB2FCB1C34C94B00B9DC664B /* MenuBarBadgeReader.swift */,
+				5F73D43BF2E0408A8A576C78 /* Models.swift */,
+				E52A127CC3974331868DB7E4 /* NotchBarView.swift */,
+				4574F7FE80FC4135AFADA488 /* NotchPanel.swift */,
+				E76CF15CCCE943CCB729761A /* VibePanelView.swift */,
+				F501D163C49C470E8520F851 /* NotificationStore.swift */,
+				0AF4794D0A8F42A8BEB47F9F /* NotificationReader.swift */,
+				D20FDAD1B9E042948A4D9D32 /* NotificationOpener.swift */,
+				AFCCD433C98C4B2A87D2C9D3 /* AppInfo.swift */,
+				0D5C24AF442940F3BA50884B /* SettingsView.swift */,
+				9F85F6DB20A540BA8E0DB481 /* WeChatAdapter.swift */,
+				C48BA610EBB6494BBC48B9E7 /* WidgetSnapshot.swift */,
+
+			);
+			path = Sources/NotificationIsland;
+			sourceTree = SOURCE_ROOT;
+		};
+		4C9058E961BE466A981A3AD9 /* NotificationIslandWidget */ = {
+			isa = PBXGroup;
+			children = (
+				AF6A54FF3FFE4F6F9969117F /* NotificationIslandWidget.swift */,
+
+			);
+			path = Sources/NotificationIslandWidget;
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXGroup section */
+
+/* Begin PBXBuildFile section */
+		E95926812362451DA6EC5E1D /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6986013769478FAE355F0D /* App.swift */; };
+		A9E52FA26B3448F18AF3EEE0 /* AppAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05100A8FD5D6494B98F66155 /* AppAdapter.swift */; };
+		CB6026D0BAC8477E8F3AE0A4 /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC915C1273564533A4E92F0F /* AppLauncher.swift */; };
+		88B5FBC8861845CAAFFBF7DF /* AIAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEA871251D746FAB22BA0A4 /* AIAdapter.swift */; };
+		956EE5E27BE84407BBE6106C /* AISettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB1553D29C3467DBC749E6E /* AISettingsStore.swift */; };
+		D46281EF567C452DBCEF1C65 /* AISessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 375492FB224D416688846860 /* AISessionStore.swift */; };
+		FD40AAED9473416295261FE7 /* AISessionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDAFCE99516046049B90F5FE /* AISessionsView.swift */; };
+		61900BD79D384831BAA5399C /* PreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A99CB2FC684C6C9D20A87C /* PreferencesStore.swift */; };
+		3256C712F76D4BB18C48E0E8 /* HookServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED78CA4B1C64A16B5AABF2B /* HookServer.swift */; };
+		D524040051E9409A91089E0D /* TerminalJump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D46253B446545F0A8C876E9 /* TerminalJump.swift */; };
+		1D242310DD154FF8A9512C8E /* NotificationDBWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE2B3E3AA5D45CAB975315D /* NotificationDBWatcher.swift */; };
+		7499E0A905A24B90A8A697A7 /* ApprovalNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F0605C01904947B71AF538 /* ApprovalNotifier.swift */; };
+		1A4BB931A8E24177B870CBD4 /* GlobalHotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73B15881C1034F5D80674727 /* GlobalHotKey.swift */; };
+		4BDD5D34FEA94FC7A06A77AB /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B8D69A923024E87961E6F02 /* Diagnostics.swift */; };
+		AB8E772C9B1B434AA5EFF14D /* ChangelogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5CC31417A64DF6B89B4339 /* ChangelogView.swift */; };
+		F499CBCC126144EDA32A2BF1 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52AAB693BCE24652AB806761 /* UpdateChecker.swift */; };
+		D453C10F9956423693BD3162 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85C87E658AA844378B52C1E5 /* Config.swift */; };
+		82D66E8615BE49498C41DD9E /* DingTalkAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E85D75D3B0A542CBA46CD96F /* DingTalkAdapter.swift */; };
+		AC95F8440DBE45D4912506A6 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = B53315EC36DD438D8BF3D5C5 /* Log.swift */; };
+		C1913CFA43AC435F80D8D256 /* MenuBarBadgeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2FCB1C34C94B00B9DC664B /* MenuBarBadgeReader.swift */; };
+		698997EA58A048C2A74E24A4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F73D43BF2E0408A8A576C78 /* Models.swift */; };
+		8C1411CB10894182870EB4C2 /* NotchBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A127CC3974331868DB7E4 /* NotchBarView.swift */; };
+		25AE961EB6674B8B831ACA48 /* NotchPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4574F7FE80FC4135AFADA488 /* NotchPanel.swift */; };
+		BE0B9E9912D2416DABC5399B /* VibePanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CF15CCCE943CCB729761A /* VibePanelView.swift */; };
+		FFC7626CD04A4A2DB2B97400 /* NotificationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F501D163C49C470E8520F851 /* NotificationStore.swift */; };
+		9EC75175597F49FDBE7C39D0 /* NotificationReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF4794D0A8F42A8BEB47F9F /* NotificationReader.swift */; };
+		9E62447020EA4B6DA25D4504 /* NotificationOpener.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20FDAD1B9E042948A4D9D32 /* NotificationOpener.swift */; };
+		E34CC94BE85043E9BAB64F25 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFCCD433C98C4B2A87D2C9D3 /* AppInfo.swift */; };
+		6E2F338FCD6E407AA7807858 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C24AF442940F3BA50884B /* SettingsView.swift */; };
+		34D30F453D374EAC9DB5B66D /* WeChatAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F85F6DB20A540BA8E0DB481 /* WeChatAdapter.swift */; };
+		6FD5E0801875441E8DBE6E8F /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C48BA610EBB6494BBC48B9E7 /* WidgetSnapshot.swift */; };
+		ED1BD9AEA5A441658710BAF6 /* NotificationIslandWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF6A54FF3FFE4F6F9969117F /* NotificationIslandWidget.swift */; };
+		B2648E4441DA4B038677AFA0 /* NotificationIslandWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 5847E9A756C648369E3FD1D2 /* NotificationIslandWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1B80EB9A9D6E4AF99E75E404 /* Notch.icns in Resources */ = {isa = PBXBuildFile; fileRef = 9F4F1B7D94CE40C893E93AF8 /* Notch.icns */; };
+		6F8686E1669C4803B8198CEF /* dsh-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 2ECFED2148194AF1B7D4B1D9 /* dsh-agent-icon.png */; };
+		06CD044BFA674E31973F0533 /* claude-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = AA1C7D51C24C466D9E248B73 /* claude-agent-icon.png */; };
+		9620E1D456E949DEB546DA0D /* codex-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 85A3A291E7F84FB88FAF513F /* codex-agent-icon.png */; };
+		9006EF8CC1D245ABAAD1E708 /* deepseek-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = C8E1C4EF604C4E00A90C4A16 /* deepseek-agent-icon.png */; };
+		D80FF80EFA7E4477BB9CC0EC /* workbuddy-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 8674D2B5BCD14F888FBA7693 /* workbuddy-agent-icon.png */; };
+		3ECC49353DB9468285D240F3 /* qoder-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = A64F0566CA504744A2B3B936 /* qoder-agent-icon.png */; };
+		6D86391B97924F2EAFF98C51 /* codebuddy-agent-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 5D527294EF554AE8896A5727 /* codebuddy-agent-icon.png */; };
+		639F7B26BE6F43EC8AC46A4D /* CHANGELOG.md in Resources */ = {isa = PBXBuildFile; fileRef = 7510CE093ABC4291AE0C9922 /* CHANGELOG.md */; };
+		FC2205F72DC1418CACAEA1D7 /* notch-hook.py in Resources */ = {isa = PBXBuildFile; fileRef = 82894362DD7C4D7180CFC6E2 /* notch-hook.py */; };
+		68C3FCF9043F44048395B547 /* notch-hook-install.py in Resources */ = {isa = PBXBuildFile; fileRef = 163D293B774B4E1A8458A60D /* notch-hook-install.py */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F1D0B11C32534D31A2BC9D60 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/PlugIns";
+			dstSubfolderSpec = 16;
+			files = (
+				B2648E4441DA4B038677AFA0 /* NotificationIslandWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AAA6E51A6F094A92891E0661 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B80EB9A9D6E4AF99E75E404 /* Notch.icns in Resources */,
+								6F8686E1669C4803B8198CEF /* dsh-agent-icon.png in Resources */,
+				06CD044BFA674E31973F0533 /* claude-agent-icon.png in Resources */,
+				9620E1D456E949DEB546DA0D /* codex-agent-icon.png in Resources */,
+				9006EF8CC1D245ABAAD1E708 /* deepseek-agent-icon.png in Resources */,
+				D80FF80EFA7E4477BB9CC0EC /* workbuddy-agent-icon.png in Resources */,
+				3ECC49353DB9468285D240F3 /* qoder-agent-icon.png in Resources */,
+				6D86391B97924F2EAFF98C51 /* codebuddy-agent-icon.png in Resources */,
+				639F7B26BE6F43EC8AC46A4D /* CHANGELOG.md in Resources */,
+				FC2205F72DC1418CACAEA1D7 /* notch-hook.py in Resources */,
+				68C3FCF9043F44048395B547 /* notch-hook-install.py in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E45E82FF59EC457D947937E9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5EFE436EC4974966B55DC474 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E95926812362451DA6EC5E1D /* App.swift in Sources */,
+				A9E52FA26B3448F18AF3EEE0 /* AppAdapter.swift in Sources */,
+				CB6026D0BAC8477E8F3AE0A4 /* AppLauncher.swift in Sources */,
+				88B5FBC8861845CAAFFBF7DF /* AIAdapter.swift in Sources */,
+				956EE5E27BE84407BBE6106C /* AISettingsStore.swift in Sources */,
+				D46281EF567C452DBCEF1C65 /* AISessionStore.swift in Sources */,
+				FD40AAED9473416295261FE7 /* AISessionsView.swift in Sources */,
+				61900BD79D384831BAA5399C /* PreferencesStore.swift in Sources */,
+				3256C712F76D4BB18C48E0E8 /* HookServer.swift in Sources */,
+				D524040051E9409A91089E0D /* TerminalJump.swift in Sources */,
+				1D242310DD154FF8A9512C8E /* NotificationDBWatcher.swift in Sources */,
+				7499E0A905A24B90A8A697A7 /* ApprovalNotifier.swift in Sources */,
+				1A4BB931A8E24177B870CBD4 /* GlobalHotKey.swift in Sources */,
+				4BDD5D34FEA94FC7A06A77AB /* Diagnostics.swift in Sources */,
+				AB8E772C9B1B434AA5EFF14D /* ChangelogView.swift in Sources */,
+				F499CBCC126144EDA32A2BF1 /* UpdateChecker.swift in Sources */,
+				D453C10F9956423693BD3162 /* Config.swift in Sources */,
+				82D66E8615BE49498C41DD9E /* DingTalkAdapter.swift in Sources */,
+				AC95F8440DBE45D4912506A6 /* Log.swift in Sources */,
+				C1913CFA43AC435F80D8D256 /* MenuBarBadgeReader.swift in Sources */,
+				698997EA58A048C2A74E24A4 /* Models.swift in Sources */,
+				8C1411CB10894182870EB4C2 /* NotchBarView.swift in Sources */,
+				25AE961EB6674B8B831ACA48 /* NotchPanel.swift in Sources */,
+				BE0B9E9912D2416DABC5399B /* VibePanelView.swift in Sources */,
+				FFC7626CD04A4A2DB2B97400 /* NotificationStore.swift in Sources */,
+				9EC75175597F49FDBE7C39D0 /* NotificationReader.swift in Sources */,
+				9E62447020EA4B6DA25D4504 /* NotificationOpener.swift in Sources */,
+				E34CC94BE85043E9BAB64F25 /* AppInfo.swift in Sources */,
+				6E2F338FCD6E407AA7807858 /* SettingsView.swift in Sources */,
+				34D30F453D374EAC9DB5B66D /* WeChatAdapter.swift in Sources */,
+				6FD5E0801875441E8DBE6E8F /* WidgetSnapshot.swift in Sources */,
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB8C3D094A674E42AF8FF1C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ED1BD9AEA5A441658710BAF6 /* NotificationIslandWidget.swift in Sources */,
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		9A7844C282B7421A9CEB91AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		DEE4C0F2937C4E2E98E2CBFD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+
+		FBB0436C2A9548319F10EBBD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Notification Island Local Signing";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info-App.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/../Frameworks", );
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.notification-island;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		91E06546E0D5459AB53768F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Notification Island Local Signing";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info-App.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/../Frameworks", );
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.notification-island;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+
+		FF5817C5F12F45E38261BDED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Notification Island Local Signing";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info-Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/../../Frameworks", "@executable_path/../../../", );
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.notification-island.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		EAF82A29CD4344CA9E865ED8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Notification Island Local Signing";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info-Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = ( "$(inherited)", "@executable_path/../../Frameworks", "@executable_path/../../../", );
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.notification-island.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F2ECE9026E774659A5535633 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A7844C282B7421A9CEB91AA /* Debug */,
+				DEE4C0F2937C4E2E98E2CBFD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9903EEAAC96F49F5BC82CF59 /* Build configuration list for PBXNativeTarget "NotificationIsland" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FBB0436C2A9548319F10EBBD /* Debug */,
+				91E06546E0D5459AB53768F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		014609020F0E496C983D55F6 /* Build configuration list for PBXNativeTarget "NotificationIslandWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF5817C5F12F45E38261BDED /* Debug */,
+				EAF82A29CD4344CA9E865ED8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AD16247706EE45518CB2744C /* Project object */;
+}

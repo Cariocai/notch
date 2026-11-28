@@ -1,0 +1,4 @@
+- insert:
+    - id: notch-bridge
+      name: '@local/notch-bridge'
+      config: {}
