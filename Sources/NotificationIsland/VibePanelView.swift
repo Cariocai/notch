@@ -13,6 +13,7 @@ struct VibePanelView: View {
     @State private var refreshTick = 0
     @State private var showNotifications = false
     @State private var customAnswers: [String: String] = [:]
+    @State private var expandedID: String?
 
     private var sessions: [AISession] { aiSessions.sessions }
 
@@ -108,7 +109,7 @@ struct VibePanelView: View {
         .onReceive(aiSessions.objectWillChange) { _ in refreshTick += 1 }
     }
 
-    /// 单个会话横向宽卡片（Vibe 并排样式）。
+    /// 单个会话横向宽卡片（Vibe 并排样式）：默认紧凑，点击展开详情。
     private func sessionCard(_ s: AISession) -> some View {
         let st = effectiveStatus(s)
         let approvals = aiSessions.pendingApprovals.filter { $0.sessionID == s.id }
@@ -116,8 +117,10 @@ struct VibePanelView: View {
         let userLine = s.lastUserMessage.map { "你：\($0)" }
             ?? (s.lastAction.isEmpty ? "" : "你：\(s.lastAction)")
         let tools = Self.parseTools(s.toolsJSON)
+        let isExpanded = expandedID == s.id
+        let preview = s.lastUserMessage ?? s.lastReply ?? s.lastAction
         return VStack(alignment: .leading, spacing: 8) {
-            // 标题行：图标 + 标题 + 模型 chip + 终端图标 + 状态 + 归档
+            // 标题行：图标 + 标题 + 模型 chip + 终端图标 + 状态 + 展开箭头 + 归档
             HStack(spacing: 8) {
                 agentIcon(s.tool).frame(width: 24, height: 24)
                 Text(s.title?.isEmpty == false ? s.title! : "\(s.project) · \(s.tool.uppercased())")
@@ -136,49 +139,58 @@ struct VibePanelView: View {
                 } else {
                     Circle().fill(Color.green).frame(width: 8, height: 8)
                 }
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
                 Button { aiSessions.archive(s.id) } label: {
                     Image(systemName: "archivebox").font(.system(size: 11)).foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
                 .help("归档此会话")
             }
-            // 用户消息 / AI 回复
-            if !userLine.isEmpty {
-                Text(userLine).font(.body).foregroundStyle(.primary.opacity(0.9)).lineLimit(3)
-            }
-            if let reply = s.lastReply, !reply.isEmpty {
-                Text(reply).font(.body).foregroundStyle(.primary.opacity(0.85)).lineLimit(4)
-            }
-            if let stats = Self.formatStats(s.stats) {
-                Text(stats).font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
-            }
-            // 工具标签 + 跳转按钮
-            HStack(spacing: 8) {
-                if !tools.isEmpty {
-                    FlowLayout(spacing: 5) {
-                        ForEach(tools, id: \.self) { t in
-                            Text(t).font(.caption2).foregroundStyle(.secondary)
-                                .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(Color.white.opacity(0.07)).clipShape(Capsule())
+            // 折叠时只显示一行预览；展开时显示完整详情
+            if isExpanded {
+                if !userLine.isEmpty {
+                    Text(userLine).font(.body).foregroundStyle(.primary.opacity(0.9)).lineLimit(3)
+                }
+                if let reply = s.lastReply, !reply.isEmpty {
+                    Text(reply).font(.body).foregroundStyle(.primary.opacity(0.85)).lineLimit(4)
+                }
+                if let stats = Self.formatStats(s.stats) {
+                    Text(stats).font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
+                }
+                HStack(spacing: 8) {
+                    if !tools.isEmpty {
+                        FlowLayout(spacing: 5) {
+                            ForEach(tools, id: \.self) { t in
+                                Text(t).font(.caption2).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(Color.white.opacity(0.07)).clipShape(Capsule())
+                            }
                         }
                     }
+                    Spacer()
+                    jumpButton(s)
                 }
-                Spacer()
-                jumpButton(s)
+            } else if !preview.isEmpty {
+                Text(preview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            // 审批卡片（橙色）
+            // 审批卡片 + 提问卡片：折叠时也显示，避免漏掉等待中的交互
             ForEach(approvals) { approval in
                 approvalCard(approval)
             }
-            // 提问卡片
             ForEach(questions) { q in
                 questionCard(q)
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.04))
+        .background(Color.white.opacity(isExpanded ? 0.06 : 0.04))
         .cornerRadius(10)
         .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                expandedID = isExpanded ? nil : s.id
+            }
+        }
     }
 
     private func approvalCard(_ approval: PendingApproval) -> some View {
