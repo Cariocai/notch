@@ -12,8 +12,28 @@ struct VibePanelView: View {
     @ObservedObject var aiSessions: AISessionStore
     @State private var refreshTick = 0
     @State private var showNotifications = false
+    @State private var customAnswers: [String: String] = [:]
 
     private var sessions: [AISession] { aiSessions.sessions }
+
+    /// 通知按 App 分组，支持搜索（与经典面板一致）。
+    private var groups: [NotificationGroup] {
+        let all = panelState.items
+        let q = panelState.searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let filtered = q.isEmpty ? all : all.filter { item in
+            item.displayTitle.lowercased().contains(q)
+                || item.body.lowercased().contains(q)
+                || AppInfo.displayName(for: item.bundleID).lowercased().contains(q)
+        }
+        let ids = Array(Set(filtered.map(\.bundleID))).sorted { a, b in
+            let ca = filtered.first { $0.bundleID == a }?.deliveredAt ?? .distantPast
+            let cb = filtered.first { $0.bundleID == b }?.deliveredAt ?? .distantPast
+            return ca > cb
+        }
+        return ids.map { id in
+            NotificationGroup(bundleID: id, items: filtered.filter { $0.bundleID == id })
+        }
+    }
 
     var body: some View {
         let _ = refreshTick
@@ -91,11 +111,13 @@ struct VibePanelView: View {
     /// 单个会话横向宽卡片（Vibe 并排样式）。
     private func sessionCard(_ s: AISession) -> some View {
         let st = effectiveStatus(s)
+        let approvals = aiSessions.pendingApprovals.filter { $0.sessionID == s.id }
+        let questions = aiSessions.pendingQuestions.filter { $0.sessionID == s.id }
         let userLine = s.lastUserMessage.map { "你：\($0)" }
             ?? (s.lastAction.isEmpty ? "" : "你：\(s.lastAction)")
         let tools = Self.parseTools(s.toolsJSON)
         return VStack(alignment: .leading, spacing: 8) {
-            // 标题行：图标 + 标题 + 模型 chip + 终端图标 + 状态 + 时间
+            // 标题行：图标 + 标题 + 模型 chip + 终端图标 + 状态 + 归档
             HStack(spacing: 8) {
                 agentIcon(s.tool).frame(width: 24, height: 24)
                 Text(s.title?.isEmpty == false ? s.title! : "\(s.project) · \(s.tool.uppercased())")
@@ -114,6 +136,11 @@ struct VibePanelView: View {
                 } else {
                     Circle().fill(Color.green).frame(width: 8, height: 8)
                 }
+                Button { aiSessions.archive(s.id) } label: {
+                    Image(systemName: "archivebox").font(.system(size: 11)).foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .help("归档此会话")
             }
             // 用户消息 / AI 回复
             if !userLine.isEmpty {
@@ -139,11 +166,100 @@ struct VibePanelView: View {
                 Spacer()
                 jumpButton(s)
             }
+            // 审批卡片（橙色）
+            ForEach(approvals) { approval in
+                approvalCard(approval)
+            }
+            // 提问卡片
+            ForEach(questions) { q in
+                questionCard(q)
+            }
         }
         .padding(12)
         .background(Color.white.opacity(0.04))
         .cornerRadius(10)
         .contentShape(Rectangle())
+    }
+
+    private func approvalCard(_ approval: PendingApproval) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "hand.raised.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
+                Text("工具审批").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+            }
+            Text(approval.description).font(.caption2).foregroundStyle(.primary)
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Button { aiSessions.decide(approval.id, allow: false) } label: {
+                    Text("拒绝").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                Button { aiSessions.decide(approval.id, allow: true) } label: {
+                    Text("允许").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+            }
+        }
+        .padding(9)
+        .background(Color.orange.opacity(0.10))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.orange.opacity(0.35), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder
+    private func questionCard(_ q: PendingQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7) {
+                Text("?").font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white).frame(width: 20, height: 20)
+                    .background(Color.orange).clipShape(RoundedRectangle(cornerRadius: 5))
+                VStack(alignment: .leading, spacing: 1) {
+                    if let header = q.header, !header.isEmpty {
+                        Text(header).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                    }
+                    Text(q.question).font(.caption.weight(.medium)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let detail = q.detail, !detail.isEmpty {
+                Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(q.options.enumerated()), id: \.offset) { idx, opt in
+                Button { aiSessions.answer(q.id, selected: [opt.label]) } label: {
+                    HStack(spacing: 8) {
+                        Text("\(idx + 1)").font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.9)).frame(width: 18, height: 18)
+                            .background(Color.white.opacity(0.16)).clipShape(RoundedRectangle(cornerRadius: 4))
+                        Text(opt.label).font(.caption2)
+                        Spacer()
+                        if let d = opt.detail, !d.isEmpty {
+                            Text(d).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.white.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(spacing: 5) {
+                TextField("输入或粘贴回答…", text: Binding(
+                    get: { customAnswers[q.id] ?? "" },
+                    set: { customAnswers[q.id] = $0 }
+                ))
+                .textFieldStyle(.roundedBorder).font(.caption2)
+                Button { aiSessions.answer(q.id, selected: [], custom: customAnswers[q.id]) } label: {
+                    Image(systemName: "paperplane.fill").font(.system(size: 11))
+                }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+                .disabled((customAnswers[q.id] ?? "").isEmpty)
+            }
+        }
+        .padding(10)
+        .background(Color.orange.opacity(0.08))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.orange.opacity(0.3), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 9))
     }
 
     private func jumpButton(_ s: AISession) -> some View {
@@ -159,25 +275,92 @@ struct VibePanelView: View {
     }
 
     private var notificationsSection: some View {
-        ScrollView {
-            LazyVStack(spacing: 5) {
-                ForEach(panelState.items.prefix(40)) { item in
-                    HStack(spacing: 7) {
-                        if let icon = AppInfo.icon(for: item.bundleID) {
-                            Image(nsImage: icon).resizable().scaledToFit().frame(width: 16, height: 16).cornerRadius(4)
+        VStack(alignment: .leading, spacing: 6) {
+            // 搜索 + 全部已读
+            HStack(spacing: 6) {
+                TextField("搜索通知", text: $panelState.searchText)
+                    .textFieldStyle(.roundedBorder).font(.caption)
+                Button("全部已读") {
+                    NotificationReader.markRead(panelState.items.map { $0.uuid })
+                    panelState.clearAll()
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                .disabled(panelState.items.isEmpty)
+            }
+            if panelState.items.isEmpty {
+                let dbReadable = NotificationReader.isDBReadable
+                VStack(spacing: 6) {
+                    if !panelState.loaded {
+                        Text("读取中…").font(.caption).foregroundStyle(.secondary)
+                    } else if !dbReadable {
+                        Text("读不到通知，需授权完全磁盘访问").font(.caption).foregroundStyle(.secondary)
+                        Button("打开系统设置授权") {
+                            if let url = URL(string: NotificationReader.fullDiskAccessURL) {
+                                NSWorkspace.shared.open(url)
+                            }
                         }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.displayTitle).font(.caption2).lineLimit(1)
-                            Text(item.body).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        .buttonStyle(.bordered).controlSize(.small)
+                    } else {
+                        Text("没有未读通知").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(groups) { group in
+                            notificationGroupRow(group)
                         }
+                    }
+                }
+                .frame(maxHeight: 240)
+            }
+        }
+    }
+
+    /// 通知分组行（点击标题展开/收起，与经典面板一致）。
+    private func notificationGroupRow(_ group: NotificationGroup) -> some View {
+        let expanded = panelState.expanded.contains(group.bundleID)
+        let unread = group.items.count
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                if let icon = AppInfo.icon(for: group.bundleID) {
+                    Image(nsImage: icon).resizable().scaledToFit().frame(width: 16, height: 16).cornerRadius(4)
+                }
+                Text(AppInfo.displayName(for: group.bundleID)).font(.caption2.weight(.semibold))
+                Text("\(unread)").font(.caption2).foregroundStyle(.secondary)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Color.white.opacity(0.08)).clipShape(Capsule())
+                Spacer()
+                // 跳转 App
+                Button {
+                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: group.bundleID) {
+                        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                    }
+                } label: {
+                    Image(systemName: "arrow.forward").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain).help("打开该 App")
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { panelState.toggle(group.bundleID) }
+            if expanded {
+                ForEach(group.items) { item in
+                    HStack(spacing: 6) {
+                        Text(item.displayTitle).font(.caption2).lineLimit(1)
                         Spacer()
+                        Text(Self.agoText(item.deliveredAt)).font(.caption2).foregroundStyle(.tertiary)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { NotificationOpener.openInBackground(item) }
                 }
+                .padding(.leading, 22)
             }
         }
-        .frame(maxHeight: 200)
+        .padding(8)
+        .background(Color.white.opacity(0.04)).cornerRadius(8)
     }
 
     // MARK: helpers
@@ -220,6 +403,14 @@ struct VibePanelView: View {
         return s.terminalApp.map { $0.lowercased() == "otty" ? "Otty" : $0 } ?? "终端"
     }
     private func effectiveStatus(_ s: AISession) -> AISession.Status { s.status }
+    private static func agoText(_ date: Date) -> String {
+        let d = Date().timeIntervalSince(date)
+        if d < 60 { return "刚刚" }
+        if d < 3600 { return "\(Int(d / 60))分钟前" }
+        if d < 86400 { return "\(Int(d / 3600))小时前" }
+        return "\(Int(d / 86400))天前"
+    }
+
     private static func formatStats(_ raw: String?) -> String? {
         guard let raw, !raw.isEmpty, let d = raw.data(using: .utf8),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }

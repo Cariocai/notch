@@ -202,6 +202,7 @@ export function apply(ctx) {
         send(sid, {
           hook_event_name: 'dshQuestion',
           cwd: process.cwd(),
+          callId: String(req?.wait?.callId ?? ''),
           questions: req?.questions ?? []
         }, reply => {
           const answers = reply?.answers
@@ -223,20 +224,32 @@ export function apply(ctx) {
       const sp = child.sessionProjections
       if (!sp?.onChanged) return
       disposers.push(sp.onChanged((session, key, value) => {
-        if (key !== 'sessionStats' || !value) return
         const sid = session?.id ?? session?.header?.id
         if (!sid) return
-        send(String(sid), {
-          hook_event_name: 'dshStats',
-          cwd: process.cwd(),
-          stats: {
-            turns: value.turns ?? 0,
-            steps: value.steps ?? 0,
-            llmMs: value.llmMs ?? 0,
-            toolMs: value.toolMs ?? 0,
-            decodeTokens: value.decodeTokens ?? 0
+        if (key === 'sessionStats' && value) {
+          send(String(sid), {
+            hook_event_name: 'dshStats',
+            cwd: process.cwd(),
+            stats: {
+              turns: value.turns ?? 0,
+              steps: value.steps ?? 0,
+              llmMs: value.llmMs ?? 0,
+              toolMs: value.toolMs ?? 0,
+              decodeTokens: value.decodeTokens ?? 0
+            }
+          })
+        } else if (key === 'userQuestions' && value) {
+          // 问题在任意端（Vibe/DSH 本体/本面板）被回答后进入 settled，
+          // 通知 Notch 清掉对应卡片，避免幽灵提问残留。
+          const settledIds = (value.settled ?? []).map(x => String(x.callId ?? '')).filter(Boolean)
+          if (settledIds.length) {
+            send(String(sid), {
+              hook_event_name: 'dshQuestionSettled',
+              cwd: process.cwd(),
+              settledIds
+            })
           }
-        })
+        }
       }))
     })
   }

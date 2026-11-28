@@ -62,6 +62,7 @@ struct ParsedQuestion {
 struct PendingQuestion: Identifiable {
     let id: String          // 问题 id（caller 提供，答复时原样回传）
     let sessionID: String
+    let callId: String?     // DSH 工具调用 id，用于在别处结算时精确清除
     let question: String
     let detail: String?
     let header: String?
@@ -180,7 +181,7 @@ final class AISessionStore: ObservableObject {
             let questions = Self.parseQuestions(event.questionsJSON)
             guard let first = questions.first else { return "{}" }
             let q = PendingQuestion(
-                id: first.id, sessionID: event.sessionID,
+                id: first.id, sessionID: event.sessionID, callId: event.callId,
                 question: first.question, detail: first.detail, header: first.header,
                 options: first.options, multiSelect: first.multiSelect
             )
@@ -190,6 +191,20 @@ final class AISessionStore: ObservableObject {
             let mark = await waitRawDecision(q.id)   // 只等标记，不经过 directive() 转换
             // mark 形如 __ANSWER__:{"answers":[...]} 或 __ALLOW__/__DENY__
             return questionDirective(mark: mark, questions: questions)
+        case "dshQuestionSettled":
+            // 问题在别处（Vibe / DSH 本体 / 本面板）已结算：清除卡片并释放等待。
+            guard let ids = event.settledIDs, !ids.isEmpty else { return "{}" }
+            let matched = pendingQuestions.filter { q in
+                guard let cid = q.callId, !cid.isEmpty else { return false }
+                return ids.contains(cid)
+            }
+            for q in matched {
+                if let cont = decisions.removeValue(forKey: q.id) {
+                    cont.resume(returning: "__ANSWER__:{\"answers\":[]}")
+                }
+                pendingQuestions.removeAll { $0.id == q.id }
+            }
+            return "{}"
         case "dshStats":
             // 统计上报作为活动心跳：更新 stats + updatedAt，但不碰状态（状态由 turn/start/end 控制）。
             if let index = sessions.firstIndex(where: { $0.id == event.sessionID }) {
@@ -254,6 +269,7 @@ final class AISessionStore: ObservableObject {
     func remove(_ sessionID: String) {
         sessions.removeAll { $0.id == sessionID }
         pendingApprovals.removeAll { $0.sessionID == sessionID }
+        pendingQuestions.removeAll { $0.sessionID == sessionID }
     }
 
     private func upsert(_ event: HookEvent, status: AISession.Status, action: String) {
@@ -383,6 +399,7 @@ struct HookEvent {
     var message: String?
     var tool: String?
     var toolUseID: String?
+    var callId: String?
     var toolInput: String?
     var terminalTTY: String?
     var terminalApp: String?
@@ -394,6 +411,7 @@ struct HookEvent {
     var subagents: Int = 0
     var statsJSON: String?
     var questionsJSON: String?
+    var settledIDs: [String]?
 
     static func parse(_ data: Data) -> HookEvent? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
@@ -407,6 +425,7 @@ struct HookEvent {
         e.message = obj["message"] as? String ?? obj["last_assistant_message"] as? String
         e.tool = obj["tool_name"] as? String
         e.toolUseID = obj["tool_use_id"] as? String
+        e.callId = obj["callId"] as? String
         e.terminalTTY = obj["terminal_tty"] as? String
         e.terminalApp = obj["terminal_app"] as? String
         e.model = obj["model"] as? String
@@ -426,6 +445,7 @@ struct HookEvent {
            let sdata = try? JSONSerialization.data(withJSONObject: stats) {
             e.statsJSON = String(data: sdata, encoding: .utf8)
         }
+        if let ids = obj["settledIds"] as? [String] { e.settledIDs = ids }
         if let input = obj["tool_input"] {
             if let s = input as? String { e.toolInput = s }
             else if let dict = input as? [String: Any] {
