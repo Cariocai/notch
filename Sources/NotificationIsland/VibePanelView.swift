@@ -11,7 +11,6 @@ struct VibePanelView: View {
     @ObservedObject var panelState: NotificationPanelState
     @ObservedObject var aiSessions: AISessionStore
     @State private var refreshTick = 0
-    @State private var showNotifications = false
     @State private var customAnswers: [String: String] = [:]
 
     private var sessions: [AISession] { aiSessions.sessions }
@@ -79,7 +78,7 @@ struct VibePanelView: View {
 
                         // 通知折叠
                         Button {
-                            withAnimation { showNotifications.toggle() }
+                            withAnimation { panelState.showNotificationsExpanded.toggle() }
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "bell.badge.fill").foregroundStyle(.blue)
@@ -89,12 +88,12 @@ struct VibePanelView: View {
                                         .font(.caption2).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Image(systemName: showNotifications ? "chevron.up" : "chevron.down")
+                                Image(systemName: panelState.showNotificationsExpanded ? "chevron.up" : "chevron.down")
                                     .font(.caption2).foregroundStyle(.tertiary)
                             }
                         }
                         .buttonStyle(.plain)
-                        if showNotifications {
+                        if panelState.showNotificationsExpanded {
                             notificationsSection
                         }
                     }

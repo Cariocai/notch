@@ -22,7 +22,7 @@ final class NotchPanelController {
         let collapsed = 44 + 40 + 24          // 标题栏 + 通知折叠栏 + padding
         let perSession: CGFloat = 48          // 折叠态会话行
         let expandedExtra: CGFloat = panelState.expandedSessionID == nil ? 0 : 160
-        let notificationExtra: CGFloat = 0    // 通知展开内部滚动，不撑高面板
+        let notificationExtra: CGFloat = panelState.showNotificationsExpanded ? 250 : 0
         let raw = CGFloat(collapsed) + CGFloat(sessions) * perSession + expandedExtra + notificationExtra
         return min(max(raw, minPanelHeight), screen.frame.height - 80)
     }
@@ -33,6 +33,10 @@ final class NotchPanelController {
         self.aiSessions = aiSessions
         // 会话展开/收起、会话数变化时，动态调整面板高度。
         panelState.$expandedSessionID
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.resizeIfShown() }
+            .store(in: &cancellables)
+        panelState.$showNotificationsExpanded
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.resizeIfShown() }
             .store(in: &cancellables)
@@ -63,6 +67,7 @@ final class NotchPanelController {
         panelState.loaded = true
         panelState.expanded.removeAll()
         panelState.expandedSessionID = nil
+        panelState.showNotificationsExpanded = false
 
         let screenFrame = screen.frame
         let x = screenFrame.midX - panelWidth / 2
