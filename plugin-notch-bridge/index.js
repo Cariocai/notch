@@ -1,8 +1,13 @@
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import fs from 'node:fs'
 
 const SOCK = path.join(os.homedir(), 'Library', 'Application Support', 'Notch', 'hooks.sock')
+const DEBUG_LOG = path.join(os.homedir(), 'Library', 'Application Support', 'Notch', 'plugin-debug.log')
+function dbg(msg) {
+  try { fs.appendFileSync(DEBUG_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch {}
+}
 
 // 向 Notch 发事件。回调用来接收 directive（审批场景）。
 function send(sessionID, payload, onResponse) {
@@ -136,6 +141,7 @@ export function apply(ctx) {
         send(session.id, { hook_event_name: 'UserPromptSubmit', prompt: '', ...extra })
         break
       case 'user/message':
+        dbg(`user/message sid=${session.id} surfaceOp=${event.surfaceOp ?? ''} qids=${Array.from(sessionQuestions.get(session.id) ?? []).join(',')}`)
         if (!event.surfaceOp || event.surfaceOp === 'append') {
           const text = contentText(data.content).slice(0, 200)
           // 用独立事件通知用户消息，避免被后续 tool/call 的动作覆盖。
@@ -143,6 +149,7 @@ export function apply(ctx) {
           // 用户消息进入会话 = 问答已结束（无论答在 Vibe/Notch/本体）：清除 Notch 卡片。
           const qids = sessionQuestions.get(session.id)
           if (qids && qids.size) {
+            dbg(`-> send dshQuestionSettled ${Array.from(qids).join(',')}`)
             send(session.id, { hook_event_name: 'dshQuestionSettled', cwd: process.cwd(), settledIds: Array.from(qids), ...extra })
             sessionQuestions.delete(session.id)
           }
@@ -245,6 +252,7 @@ export function apply(ctx) {
   // waterfall 语义同审批：失败/超时 return next() 委托给 DSH 自己的 UI。
   disposers.push(ctx.on('user-questions/request', (req, next) => {
     const sid = String(req?.agent?.session?.id ?? req?.sessionId ?? 'main')
+    dbg(`user-questions/request sid=${sid} qids=${(req?.questions ?? []).map(q=>q?.id).join(',')} waitCallId=${req?.wait?.callId ?? ''}`)
     const fallback = () => (typeof next === 'function' ? next() : Promise.resolve({ answers: [] }))
     const callId = String(req?.wait?.callId ?? '')
     // 去重：callId 相同（或退化为会话+问题文本签名）的重复 request 直接交还宿主 UI。
@@ -275,14 +283,16 @@ export function apply(ctx) {
           callId,
           questions: req?.questions ?? []
         }, reply => {
+          dbg(`dshQuestion reply sid=${sid} answers=${JSON.stringify(reply?.answers ?? null)}`)
           const answers = reply?.answers
           if (Array.isArray(answers) && answers.length) finish({ answers })
           else finish(fallback())
         })
       } catch {
+        dbg(`dshQuestion send error sid=${sid}`)
         finish(fallback())
       }
-      setTimeout(() => { if (!settled) finish(fallback()) }, 32000)
+      setTimeout(() => { if (!settled) { dbg(`dshQuestion timeout sid=${sid}`); finish(fallback()) } }, 32000)
     })
   }, { prepend: true }))
 
